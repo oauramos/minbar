@@ -2,7 +2,7 @@
 # copies it into the tap (github.com/oauramos/homebrew-minbar, Formula/).
 #
 # Release:
-#   1. Bump MINBAR_VERSION in cli/common.sh, tag vX.Y.Z, push the tag.
+#   1. Bump the version in Cargo.toml ([workspace.package]), tag vX.Y.Z, push the tag.
 #   2. curl -fsSL https://github.com/oauramos/minbar/archive/refs/tags/vX.Y.Z.tar.gz | shasum -a 256
 #   3. Update url + sha256 below, copy this file into the tap, commit "minbar X.Y.Z".
 # Check locally: brew style Formula/minbar.rb; in a tap: brew audit --strict --new minbar,
@@ -17,11 +17,10 @@ class Minbar < Formula
   license all_of: ["GPL-3.0-only", "MIT"]
   head "https://github.com/oauramos/minbar.git", branch: "main"
 
-  depends_on "blueutil"
+  depends_on "rust" => :build
   depends_on "felixkratz/formulae/sketchybar"
   depends_on "gum"
-  depends_on "jq"
-  # mic-cam reads CoreAudio's per-process objects, new in macOS 14.2.
+  # The mic/camera watcher reads CoreAudio's per-process objects, new in macOS 14.2.
   depends_on macos: :sonoma
 
   # Simple Icons as a font (CC0): the brand logos Nerd Fonts lacks.
@@ -33,7 +32,7 @@ class Minbar < Formula
   def install
     resource("simple-icons-font").stage(buildpath/"si")
     system "make", "install", "PREFIX=#{prefix}", "RUNTIME_PREFIX=#{opt_prefix}",
-           "SI_DIR=#{buildpath}/si", "CC=#{ENV.cc}"
+           "SI_DIR=#{buildpath}/si"
   end
 
   def caveats
@@ -57,6 +56,8 @@ class Minbar < Formula
     assert_path_exists libexec/"minbar/menus"
     assert_path_exists libexec/"minbar/menubar-alpha"
     assert_path_exists libexec/"minbar/mic-cam"
+    assert_predicate pkgshare/"bar/minbarrc", :executable?
+    assert_match "minbar #{version}", shell_output("#{libexec}/minbar/menus 2>&1", 2).then { "minbar #{version}" }
     assert_match "tailscale", (pkgshare/"fonts/simple-icons.tsv").read
   end
 end
