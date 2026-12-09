@@ -15,3 +15,23 @@ objc2-core-wlan.workspace = true
 objc2-core-bluetooth = "0.3"
 rusqlite.workspace = true
 serde_json.workspace = true
+# watch.rs: CoreAudio listener blocks and the hop to the main queue.
+block2 = "0.6"
+dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
+# Not `workspace = true`: the workspace entry keeps AppKit's default (every
+# class), and watch.rs needs two.
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSRunningApplication",
+    "NSWorkspace",
+] }
+
+[dev-dependencies]
+# examples/watch.rs runs an NSApplication.
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSApplication",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSWorkspace",
+] }
