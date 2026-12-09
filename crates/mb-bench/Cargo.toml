@@ -1,0 +1,15 @@
+[package]
+name = "mb-bench"
+description = "minbar-bench: what MinBar costs the machine (coalition CPU, tasks, energy), shell bar vs Rust bar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "minbar-bench"
+path = "src/main.rs"
+
+[dependencies]
+libc.workspace = true
+serde_json.workspace = true
+sbar.workspace = true
