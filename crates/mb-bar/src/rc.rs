@@ -188,10 +188,12 @@ fn daemon_main(bar_name: &str, replaced: bool) {
     let root = mb_conf::minbar_root();
     let bar = Arc::new(Bar::named(bar_name));
 
+    let settings_workspaces_on = settings.workspaces != "off";
     let env = probe_env(&settings, &theme, &root, &helper);
     let freqs = Freqs::for_settings(&settings);
     let (layout_batch, _clawd_layout) = layout::build(&env, &freqs);
-    let watch_windows = env.has_aerospace && main_bar;
+    // Pinned apps' windows follow the workspace pills: off with them.
+    let watch_windows = env.has_aerospace && main_bar && settings_workspaces_on;
     let mut first = Batch::new();
     if replaced {
         // The previous daemon may have added items after the reload cleared

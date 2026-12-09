@@ -10,17 +10,15 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Tools
-        run: brew install shellcheck
       - name: Privacy check
         env:
           PATTERNS: ${{ secrets.PRIVACY_PATTERNS }}
         run: |
           if [ -n "$PATTERNS" ]; then printf '%s\n' "$PATTERNS" > .privacy-patterns; fi
           scripts/privacy-check.sh
-      - name: Build helpers and fonts
+      - name: Build (the executables and the fonts)
         run: make
-      - name: Shellcheck
+      - name: fmt, clippy, tests
         run: make check
       - name: Install layout
         run: |
@@ -42,7 +40,7 @@ jobs:
           brew tap-new --no-git minbar/ci
           tap="$(brew --repository minbar/ci)"
           # Homebrew reads the version from the file name.
-          version=$(sed -n 's/^MINBAR_VERSION=//p' cli/common.sh)
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
           tarball="$RUNNER_TEMP/minbar-$version.tar.gz"
           git archive --format=tar.gz --prefix="minbar-$version/" -o "$tarball" HEAD
           sum=$(shasum -a 256 "$tarball" | cut -d' ' -f1)

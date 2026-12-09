@@ -1,14 +1,14 @@
-# MinBar as a Nix package: the same `make install` Homebrew runs. The helpers
-# link the private SkyLight framework from /System/Library/PrivateFrameworks,
-# so this builds with the Nix sandbox off (nix-darwin's default on macOS).
+# MinBar as a Nix package: the same `make install` Homebrew runs, with the
+# crates vendored from Cargo.lock. Private frameworks (SkyLight) are looked up
+# at run time, so the macOS SDK is all the build links against.
 {
   lib,
   stdenv,
   fetchurl,
-  jq,
-  makeWrapper,
+  rustPlatform,
+  cargo,
+  rustc,
   gum,
-  blueutil,
   sketchybar,
 }:
 
@@ -23,8 +23,16 @@ stdenv.mkDerivation (finalAttrs: {
       let
         rel = lib.removePrefix (toString ../. + "/") (toString path);
       in
-      !(lib.hasPrefix "build" rel || lib.hasPrefix "result" rel || rel == ".privacy-patterns");
+      !(
+        lib.hasPrefix "build" rel
+        || lib.hasPrefix "target" rel
+        || lib.hasPrefix "result" rel
+        || lib.hasPrefix ".claude" rel
+        || rel == ".privacy-patterns"
+      );
   };
+
+  cargoDeps = rustPlatform.importCargoLock { lockFile = ../Cargo.lock; };
 
   simpleIcons = fetchurl {
     url = "https://registry.npmjs.org/simple-icons-font/-/simple-icons-font-16.32.0.tgz";
@@ -32,29 +40,24 @@ stdenv.mkDerivation (finalAttrs: {
   };
 
   nativeBuildInputs = [
-    jq
-    makeWrapper
+    rustPlatform.cargoSetupHook
+    cargo
+    rustc
   ];
 
-  # Keep #!/bin/bash: the bar's scripts run on macOS's own bash, as from Homebrew.
-  dontPatchShebangs = true;
-
+  # The CLI puts gum and sketchybar on its PATH itself (baked), instead of a
+  # wrapper script in front of every run: clawd's hooks run it on every
+  # Claude Code event, and the libexec links must reach the real executable.
   makeFlags = [
     "PREFIX=${placeholder "out"}"
     "SI_TARBALL=${finalAttrs.simpleIcons}"
-  ];
-
-  # The CLI calls these by name; the daemon gets its own PATH from the agent.
-  postInstall = ''
-    wrapProgram $out/bin/minbar --prefix PATH : ${
+    "EXTRA_PATH=${
       lib.makeBinPath [
-        jq
         gum
-        blueutil
         sketchybar
       ]
-    }
-  '';
+    }"
+  ];
 
   meta = {
     description = "Menu bar on SketchyBar: app menus, workspaces, controls, a bell and clawd";
