@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.2.2"
+edition = "2021"
+license = "GPL-3.0-only"
+rust-version = "1.80"
+
+[workspace.dependencies]
+anyhow = "1"
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-core-wlan = "0.3"
+rusqlite = "0.32"
+sbar = { path = "crates/sbar" }
+mb-conf = { path = "crates/mb-conf" }
+mb-sys = { path = "crates/mb-sys" }
+mb-native = { path = "crates/mb-native" }
+mb-clawd = { path = "crates/mb-clawd" }
+mb-bar = { path = "crates/mb-bar" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
