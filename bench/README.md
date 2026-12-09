@@ -69,3 +69,38 @@ framework the bar uses, hence the separate executable.
 
 `sketchybar --reload` until the bar is whole (3 runs each): shell 1.9 s, 5.4 s CPU, 2,943 processes;
 Rust 0.9 s, 0.7 s CPU, 34 processes.
+
+## The native bar (`native-bar`)
+
+The same daemon (`target/release/minbarrc`) run by two bars: the installed MinBar.app, which is
+SketchyBar 2.23, and a test MinBar.app holding `minbar-bar` (`crates/mb-render`), with the same bundle
+id and certificate, so the same permissions. Steady runs of 150 s, alternated; 26 Claude Code sessions in
+clawd (3 working, 23 idle) throughout; the shell install's mic-cam and workspaces agents still loaded
+(idle) in both.
+
+| Run | CPU (% of a core) | Tasks/min | Power | Wakeups/s | Memory |
+|---|---|---|---|---|---|
+| SketchyBar 1 | 5.96 | 18 | 22.3 mW | 11.2 | 58.4 MB |
+| native 1 | 1.06 | 22 | 5.0 mW | 11.4 | 52.6 MB |
+| native 2 | 1.24 | 22 | 3.9 mW | 12.6 | 52.7 MB |
+| SketchyBar 3 | 6.84 | 18 | 16.7 mW | 12.4 | 55.7 MB |
+| native 3 | 1.38 | 22 | 3.1 mW | 11.6 | 52.6 MB |
+
+SketchyBar 2 is left out: a shell clawd loop started by a plugin still running when the bar was switched
+survived the Rust rc's cleanup and was counted with it (1,693 tasks a minute, 20.7%). Native 3 ran with
+layer contents and order set only on change. The daemon's own share is the same in both (about 0.2% of a
+core); what goes is SketchyBar's drawing: it redraws a whole window per changed item on the CPU, the
+native bar draws the changed item into a small bitmap and lets Core Animation composite.
+
+Per event, storms of 30 on each bar in the same session (daemon and bar together):
+
+| Event | SketchyBar | native |
+|---|---|---|
+| `claude_state` (clawd, every Claude Code hook) | 23.8 ms | 5.8 ms |
+| `aerospace_workspace_change` | 4.5 ms | 3.9 ms |
+| `volume_change` | 1.8 ms | 1.2 ms |
+| `front_app_switched` | under the noise | 0.3 ms |
+
+The bar processes alone, under the same load (two test bars with their own names, each run by its own
+copy of the daemon with the same settings and clawd state, 120 s, covered by windows): SketchyBar 3.91%
+of a core, the native bar 0.50%; physical footprint 22 MB against 19 MB.
