@@ -348,9 +348,26 @@ fn show() {
     println!("clawd sessions: {:?}", clawd_states());
 }
 
+/// Usage per coalition, named by the roles of the processes in it.
+fn per_coalition(procs: &[Proc]) -> BTreeMap<u64, (String, Usage)> {
+    let mut m: BTreeMap<u64, (String, Usage)> = BTreeMap::new();
+    for p in procs {
+        let Some(c) = p.coalition else { continue };
+        let e = m.entry(c).or_insert_with(|| (String::new(), coalition_usage(c).unwrap_or_default()));
+        if !e.0.contains(&p.role) {
+            if !e.0.is_empty() {
+                e.0.push_str(" + ");
+            }
+            e.0.push_str(&p.role);
+        }
+    }
+    m
+}
+
 /// The bar left alone for a while: everything it spends on its own.
 fn steady(o: &Opts) {
     let procs = minbar_processes();
+    let by_before = per_coalition(&procs);
     let a = snapshot(&procs);
     let t = Instant::now();
     let states_before = clawd_states();
@@ -360,6 +377,14 @@ fn steady(o: &Opts) {
     let d = snapshot(&procs) - a;
     let mem: u64 = procs_after.iter().map(|p| footprint(p.pid)).sum();
     let mut v = usage_json(&d, secs);
+    let by_after = per_coalition(&procs);
+    let mut parts = serde_json::Map::new();
+    for (c, (roles, before)) in &by_before {
+        if let Some((_, after)) = by_after.get(c) {
+            parts.insert(roles.clone(), usage_json(&(*after - *before), secs));
+        }
+    }
+    v["by_coalition"] = Value::Object(parts);
     v["kind"] = json!("steady");
     v["bar"] = json!(which_bar(&procs));
     v["seconds"] = json!(secs);

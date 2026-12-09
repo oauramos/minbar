@@ -780,9 +780,15 @@ pub fn claude_settings() -> PathBuf {
     ctx().home.join(".claude/settings.json")
 }
 
-/// What each hook runs, plus " <state>": this executable by a path that
-/// outlives upgrades.
+/// What each hook runs, plus " <state>", by a path that outlives upgrades:
+/// libexec's clawd-hook, an executable of its own that links only what the
+/// hook needs (Claude Code waits on it at every event, and `minbar` loads
+/// every framework the bar uses), else this executable's `clawd-hook` verb.
 pub fn hook_command() -> String {
+    let lean = ctx().libexec.join("clawd-hook");
+    if lean.is_file() {
+        return common::shell_quote(&lean.to_string_lossy());
+    }
     format!(
         "{} clawd-hook",
         common::shell_quote(&common::stable_minbar().to_string_lossy())
