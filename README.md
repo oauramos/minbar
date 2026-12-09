@@ -213,35 +213,38 @@ brew uninstall minbar
 
 ## How it works
 
-SketchyBar draws; MinBar decides what. SketchyBar runs `share/minbar/bar/minbarrc` as its config: it
-forks one daemon, which registers a Mach port, builds the whole bar in one message and sets that port as
-the `mach_helper` of every item, so the items' events (timers, clicks, hovers, `front_app_switched`,
-`claude_state`…) come to it instead of starting a script. It reads the system in-process (host
-statistics, sysctl, SystemConfiguration, IOKit, CoreAudio, CoreWLAN, IOBluetooth, Accessibility), answers
-over the same Mach channel, and does the work that may block (an app slow to answer Accessibility,
-`aerospace`, `networksetup`) on threads of its own. As a child of MinBar.app it holds the app's
-permissions, as the plugin scripts did. It also watches the microphone and camera, moves pinned apps'
-windows, and animates clawd, which three agents and a shell loop did before; menubar-alpha is the one
-agent left.
+MinBar.app is the bar: `minbar-bar` (`crates/mb-render`) keeps SketchyBar's item model, its command
+language and its Mach protocol, and its layout arithmetic, ported from its C sources, and draws with
+AppKit, Core Animation and CoreText: one window per display, each item a layer holding a bitmap drawn
+only when the item changes. It runs `share/minbar/bar/minbarrc` as its config: that forks one daemon,
+which registers a Mach port, builds the whole bar in one message and sets that port as the `mach_helper`
+of every item, so the items' events (timers, clicks, hovers, `front_app_switched`, `claude_state`…) come
+to it instead of starting a script. It reads the system in-process (host statistics, sysctl,
+SystemConfiguration, IOKit, CoreAudio, CoreWLAN, IOBluetooth, Accessibility), answers over the same Mach
+channel, and does the work that may block (an app slow to answer Accessibility, `aerospace`,
+`networksetup`) on threads of its own. As a child of MinBar.app it holds the app's permissions. It also
+watches the microphone and camera, moves pinned apps' windows, and animates clawd; menubar-alpha is the
+one agent left. The bar and the daemon stay two processes: `minbar preview` runs another checkout's rc
+in the same bar, and either can restart without the other.
 
-What that saves, measured on a Mac mini M4 with the classic layout and 26 Claude Code sessions (5 of them
-working), the shell bar (0.2.2) against this one, both run by the same MinBar.app
-([bench/](bench/README.md)):
+What that saves, measured on a Mac mini M4 with the classic layout and clawd on ([bench/](bench/README.md)):
+first the shell bar (0.2.2) against the Rust daemon, both drawn by SketchyBar; then SketchyBar against
+the native bar, both run by the Rust daemon.
 
-| | Shell | Rust |
-|---|---|---|
-| CPU, left alone | 29.6% of a core | 8.1% (the daemon 0.2%, the rest SketchyBar drawing) |
-| Processes started | 6,631 a minute | 18 a minute |
-| Power (kernel estimate) | 337 mW | 30 mW |
-| Wakeups | 123/s | 11/s |
-| A workspace switch | 174 ms CPU, 113 processes | 0.2 ms, none |
-| An app switch (its menus) | 137 ms, 58 processes | 0.5 ms, none |
-| A clawd event (every Claude Code hook) | 869 ms, 697 processes | 1.4 ms + 10.7 ms of SketchyBar redraw |
-| The hook itself | 42 ms CPU, 156 ms wall | 2.9 ms, 7 ms |
-| `minbar reload` | 1.9 s, 2,943 processes | 0.9 s, 34 |
+| | Shell + SketchyBar | Rust + SketchyBar | Rust + native bar |
+|---|---|---|---|
+| CPU, left alone | 29.6% of a core | 6.4% | 1.2% |
+| Power (kernel estimate) | 337 mW | 20 mW | 4 mW |
+| Processes started | 6,631 a minute | 18 a minute | 22 a minute |
+| Wakeups | 123/s | 12/s | 12/s |
+| Memory | 53 MB | 57 MB* | 53 MB* |
+| A clawd event (every Claude Code hook) | 869 ms, 697 processes | 23.8 ms | 5.8 ms |
+| A workspace switch | 174 ms, 113 processes | 4.5 ms | 3.9 ms |
 
-Memory is about the same (53 MB against 51 MB for SketchyBar, the daemon and menubar-alpha):
-SketchyBar is most of it.
+\* with the shell install's two idle agents (7 MB) still loaded. The two right-hand columns come from
+the same session (26 sessions in clawd, 3 working); the shell column from an earlier one (26 sessions,
+5 working), so compare it as an order of magnitude. Other per-event costs, the hook and `minbar reload`:
+[bench/README.md](bench/README.md).
 
 ## Build from source
 
