@@ -347,11 +347,11 @@ pub fn need_bar() -> R {
 }
 
 /// The process the rc forks (the bar's daemon, which runs every item's events
-/// and the mic/camera and app-workspace watchers): `$TMPDIR/minbar.daemon.pid`
+/// and the mic/camera and app-workspace watchers): `$TMPDIR/minbar.<bar>.daemon.pid`
 /// when it names a live process, else a process whose argv[0] is the rc
 /// (`…/minbarrc`, or `minbar rc`) and is not SketchyBar itself.
 pub fn bar_daemon_pid() -> Option<i32> {
-    let pidfile = mb_conf::tmp_dir().join("minbar.daemon.pid");
+    let pidfile = mb_bar::pid_file(&sbar::default_bar_name());
     if let Ok(text) = std::fs::read_to_string(pidfile) {
         if let Ok(pid) = text.trim().parse::<i32>() {
             // SAFETY: signal 0 only checks the process exists.
