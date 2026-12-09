@@ -15,6 +15,13 @@ Glance up. Who's working, who's stuck waiting on you, who's fast asleep.
 
 </div>
 
+> **In MinBar's Rust build** (this branch) clawd lives in `crates/mb-clawd`, inside MinBar's daemon: no
+> shell scripts, no animation processes. The hook is `libexec/minbar/clawd-hook <state>` (`minbar hooks
+> install` wires it), `minbar clawd N` is `sketchybar-clawd N`. The store (`~/.cache/sketchybar-clawd`),
+> its file formats and every `CLAWD_*` key below are unchanged. The standalone install into a plain
+> SketchyBar config (`install.sh`, the `.sh` files named below) is not part of it.
+
+
 > [!NOTE]
 > clawd now ships as part of **[MinBar](../README.md)** (formerly the standalone `sketchybar-clawd`
 > repo). In MinBar it is on by default: `minbar setup` offers the Claude Code hooks, `minbar clawd`

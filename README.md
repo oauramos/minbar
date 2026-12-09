@@ -136,7 +136,7 @@ minbar --query bar                anything starting with - goes to sketchybar
 | `MINBAR_APP_DIR` | `/Applications` | where MinBar.app goes (`~/Applications` when `/Applications` is not writable) |
 
 `CLAWD_*` lines style clawd (every key: [clawd/README.md](clawd/README.md)). Colours, fonts and spacing
-live in `bar/theme.sh`.
+live in `crates/mb-conf/src/theme.rs` (a rebuild applies them).
 
 ### AeroSpace
 
@@ -171,9 +171,9 @@ Playwright = com.google.Chrome, com.google.chrome.for.testing -> 8
 com.apple.mail -> 3
 ```
 
-or `programs.minbar.workspaces.apps` in Nix. `~/.aerospace.toml` is not touched: a launchd agent follows
-AeroSpace's window events, so this needs AeroSpace 0.21 or later (and `minbar agents install` after
-upgrading from 0.1). A rule here wins over an `on-window-detected` one for the same app.
+or `programs.minbar.workspaces.apps` in Nix. `~/.aerospace.toml` is not touched: the bar's daemon follows
+AeroSpace's window events, so this needs AeroSpace 0.21 or later. A rule here wins over an
+`on-window-detected` one for the same app.
 
 ### Tailscale
 
@@ -194,8 +194,8 @@ programs.minbar = {
 ```
 
 The module writes `minbar.conf`, declares the launchd agents and runs the setup steps on activation. The
-helpers link the private SkyLight framework, so builds need the Nix sandbox off (nix-darwin's default on
-macOS). Grant the permissions and create the certificate once, as above.
+package builds with cargo from `Cargo.lock`; the private SkyLight framework is looked up at run time, so
+only the macOS SDK is linked. Grant the permissions and create the certificate once, as above.
 
 ## Uninstall
 
@@ -207,16 +207,35 @@ brew uninstall minbar
 ## Build from source
 
 ```sh
-make                 # helpers into build/bin, the Simple Icons font into fonts/
-bin/minbar help      # runs from the checkout
-make check           # shellcheck
+nix develop          # or any Rust toolchain (1.80+) with Apple's clang
+make                 # target/release/{minbar,minbarrc,minbar-clawd-hook}, the Simple Icons font into fonts/
+target/release/minbar help
+make check           # cargo fmt --check, clippy -D warnings, the tests
+minbar preview .     # run this checkout's bar live (minbar preview off goes back)
 scripts/privacy-check.sh
 ```
+
+The workspace, `crates/`:
+
+| Crate | What it is | Was |
+|---|---|---|
+| `sbar` | SketchyBar's Mach IPC: commands to the bar, events from it (`mach_helper`) | the `sketchybar` client, run per command |
+| `mb-conf` | settings, theme, paths | `bar/config.sh`, `bar/theme.sh` |
+| `mb-bar` | `minbarrc` and the daemon behind every item | `bar/minbarrc`, `bar/plugins/*.sh` |
+| `mb-sys` | CPU, RAM, disk, network, battery, Wi-Fi, Bluetooth, volume… read in-process | `vm_stat`, `iostat`, `netstat`, `pmset`, `networksetup`, `blueutil`, `osascript`… |
+| `mb-native` | Accessibility menus, the mic/camera watcher, menubar-alpha | `helpers/*` (C, Objective-C) |
+| `mb-clawd` | clawd: widget, renderer, animation, the Claude Code hook | `clawd/src/*.sh`, `tools/gen-clawd.py` |
+| `minbar` | the CLI, and `menus` / `mic-cam` / `menubar-alpha` by the name it runs under | `bin/minbar`, `cli/*.sh` |
+| `mb-bench` | `minbar-bench`, what the bar costs the machine ([bench/](bench/README.md)) | |
+| `mb-tools` | `minbar-glyphs`, the Simple Icons table | `scripts/glyphs.jq` |
+
+`verify/` holds the [rust-anything](https://github.com/erkamyaman/rust-anything) cases recorded from the
+shell CLI, which the Rust one replays (`verify/README.md`).
 
 ## Credits
 
 MinBar runs [SketchyBar](https://github.com/FelixKratz/SketchyBar) by Felix Kratz, unmodified.
-`helpers/menus` comes from [Felix Kratz's dotfiles](https://github.com/FelixKratz/dotfiles);
+`menus` is a Rust port of `helpers/menus` from [Felix Kratz's dotfiles](https://github.com/FelixKratz/dotfiles);
 `menubar-alpha` makes the same SkyLight call as [yabai](https://github.com/koekeishiya/yabai)'s
 `menubar_opacity`. Licenses and the rest: [NOTICE.md](NOTICE.md). MinBar is GPL-3.0; clawd keeps its
 MIT license.

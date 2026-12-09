@@ -13,7 +13,9 @@ export HOME=home TMPDIR="$PWD/tmp/" MINBAR_CONF=home/.config/minbar/minbar.conf 
 export PATH="$here/stubs:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin"
 mkdir -p home tmp
 case $impl in
-  shell) exec /bin/bash "${SHELL_MINBAR:-$repo/bin/minbar}" "$@" ;;
+  # The shell CLI is not on this branch: SHELL_MINBAR is bin/minbar of a
+  # checkout of main (only `app record` needs it; replay runs the Rust one).
+  shell) exec /bin/bash "${SHELL_MINBAR:?SHELL_MINBAR=<main checkout>/bin/minbar}" "$@" ;;
   rust) exec env MINBAR_ROOT="$repo" "${RUST_MINBAR:-$repo/target/debug/minbar}" "$@" ;;
   *) echo "run.sh shell|rust ARGS…" >&2; exit 64 ;;
 esac
