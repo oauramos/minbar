@@ -141,8 +141,14 @@ pub fn stable_minbar() -> PathBuf {
 /// home-manager's activation still finds them.
 pub fn export_path() {
     let old = std::env::var("PATH").unwrap_or_default();
+    // A package may bake the directories of the tools it depends on (Nix:
+    // gum, sketchybar), in place of a wrapper script in front of every run.
+    let extra = option_env!("MINBAR_PATH_BAKED")
+        .filter(|p| !p.is_empty())
+        .map(|p| format!("{p}:"))
+        .unwrap_or_default();
     let path = format!(
-        "{}:{old}:/usr/bin:/bin:/usr/sbin:/sbin",
+        "{}:{extra}{old}:/usr/bin:/bin:/usr/sbin:/sbin",
         ctx().libexec.display()
     );
     // Before any thread starts: main calls this first.
