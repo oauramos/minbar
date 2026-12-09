@@ -490,6 +490,112 @@ impl EventServer {
 unsafe impl Send for EventServer {}
 unsafe impl Sync for EventServer {}
 
+/// The bar's side of the protocol, for tests and benchmarks: registers
+/// `git.felix.<name>` and receives what clients send, answering requests the
+/// way the bar does. Not for use next to a real bar of the same name.
+pub struct BarServer {
+    port: mach_port_t,
+    name: String,
+}
+
+/// One message a client sent to a [`BarServer`].
+pub struct Request {
+    /// The client's argv, as it would have run `sketchybar …`.
+    pub args: Vec<String>,
+    reply: mach_port_t,
+}
+
+impl Request {
+    /// Does the client wait for an answer?
+    pub fn wants_reply(&self) -> bool {
+        self.reply != MACH_PORT_NULL
+    }
+
+    /// Answer (a client waiting gets `text`; one not waiting gets nothing).
+    pub fn reply(mut self, text: &str) {
+        if self.reply != MACH_PORT_NULL {
+            let mut payload = text.as_bytes().to_vec();
+            payload.push(0);
+            send_raw(self.reply, &payload, MACH_PORT_NULL);
+            // SAFETY: the send right came with the message and is ours.
+            unsafe { mach_port_deallocate(task_self(), self.reply) };
+            self.reply = MACH_PORT_NULL;
+        }
+    }
+}
+
+impl Drop for Request {
+    fn drop(&mut self) {
+        if self.reply != MACH_PORT_NULL {
+            // SAFETY: as in reply.
+            unsafe { mach_port_deallocate(task_self(), self.reply) };
+        }
+    }
+}
+
+impl BarServer {
+    pub fn register(bar_name: &str) -> Result<Self> {
+        let s = EventServer::register(&format!("git.felix.{bar_name}"))?;
+        let port = s.port;
+        let name = s.name.clone();
+        std::mem::forget(s);
+        Ok(BarServer { port, name })
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The next message, or None after `timeout_ms`.
+    pub fn recv(&self, timeout_ms: Option<u32>) -> Option<Request> {
+        let mut buf = Buffer::zeroed();
+        let (opt, timeout) = match timeout_ms {
+            Some(ms) => (MACH_RCV_MSG | MACH_RCV_TIMEOUT, ms),
+            None => (MACH_RCV_MSG, MACH_MSG_TIMEOUT_NONE),
+        };
+        // SAFETY: buf is large enough for the message and its trailer.
+        let kr = unsafe {
+            mach_msg(
+                &mut buf.message.header,
+                opt,
+                0,
+                std::mem::size_of::<Buffer>() as u32,
+                self.port,
+                timeout,
+                MACH_PORT_NULL,
+            )
+        };
+        if kr != MACH_MSG_SUCCESS {
+            return None;
+        }
+        let desc = buf.message.descriptor;
+        let (addr, size) = (desc.address, desc.size as usize);
+        let bytes = if !addr.is_null() && size > 0 {
+            // SAFETY: the kernel mapped `size` bytes at `addr` for this message.
+            unsafe { std::slice::from_raw_parts(addr as *const u8, size).to_vec() }
+        } else {
+            Vec::new()
+        };
+        // Keep the reply right out of the destroy, which frees the rest.
+        let reply = buf.message.header.msgh_remote_port;
+        buf.message.header.msgh_remote_port = MACH_PORT_NULL;
+        // SAFETY: releases the out-of-line memory.
+        unsafe { mach_msg_destroy(&mut buf.message.header) };
+        let mut args = Vec::new();
+        for part in bytes.split(|&b| b == 0) {
+            if part.is_empty() {
+                break;
+            }
+            args.push(String::from_utf8_lossy(part).into_owned());
+        }
+        Some(Request { args, reply })
+    }
+}
+
+// SAFETY: a port name is a plain integer valid across the task's threads.
+unsafe impl Send for BarServer {}
+unsafe impl Sync for BarServer {}
+
 /// A list of commands sent as one message, in order. Mirrors the shell:
 /// `b.add_item("clock", "right").set("clock", ["update_freq=10", …])`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

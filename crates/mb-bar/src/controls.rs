@@ -223,19 +223,8 @@ fn wired_services() -> Vec<(bool, String)> {
 /// blueutil's answer; without the Bluetooth grant, what System Information
 /// says (slow, so only then).
 fn bluetooth_on() -> bool {
-    if let Some(on) = mb_sys::bluetooth::power() {
-        return on;
-    }
-    Command::new("system_profiler")
-        .arg("SPBluetoothDataType")
-        .stderr(Stdio::null())
-        .output()
-        .ok()
-        .and_then(|o| {
-            String::from_utf8_lossy(&o.stdout)
-                .lines()
-                .find_map(|l| l.split_once("State: ").map(|(_, v)| v.trim() == "On"))
-        })
+    mb_sys::bluetooth::power()
+        .or_else(mb_sys::bluetooth::power_from_system_profiler)
         .unwrap_or(false)
 }
 
@@ -272,7 +261,7 @@ pub fn state(item: &str) -> String {
             if !mb_sys::procs::has_command("tailscale") {
                 return "not installed".into();
             }
-            backend_state().unwrap_or_else(|| "unknown".into())
+            mb_sys::tailscale::backend_state().unwrap_or_else(|| "unknown".into())
         }
         "mute" | "volume" => {
             let v = mb_sys::audio::output_volume()
@@ -286,21 +275,6 @@ pub fn state(item: &str) -> String {
         }
         _ => String::new(),
     }
-}
-
-/// tailscale's BackendState (Running, Stopped, NeedsLogin…).
-fn backend_state() -> Option<String> {
-    let out = Command::new("tailscale")
-        .args(["status", "--json", "--peers=false"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    let v: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
-    v["BackendState"]
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .map(String::from)
 }
 
 impl Daemon {

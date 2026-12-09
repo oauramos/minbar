@@ -176,7 +176,12 @@ fn daemon_main(bar_name: &str, replaced: bool) {
         pid_file(bar_name),
         format!("{}\n", unsafe { libc::getpid() }),
     );
-    stop_shell_leftovers();
+    // What reaches beyond this bar (another bar's processes, every window)
+    // is for MinBar's own bar only, not for a test bar under another name.
+    let main_bar = bar_name == "sketchybar" && std::env::var("MINBAR_E2E").as_deref() != Ok("1");
+    if main_bar {
+        stop_shell_leftovers();
+    }
 
     let settings = Settings::load();
     let theme = Theme::new(settings.font_size);
@@ -186,7 +191,7 @@ fn daemon_main(bar_name: &str, replaced: bool) {
     let env = probe_env(&settings, &theme, &root, &helper);
     let freqs = Freqs::for_settings(&settings);
     let (layout_batch, _clawd_layout) = layout::build(&env, &freqs);
-    let has_aerospace = env.has_aerospace;
+    let watch_windows = env.has_aerospace && main_bar;
     let mut first = Batch::new();
     if replaced {
         // The previous daemon may have added items after the reload cleared
@@ -220,7 +225,7 @@ fn daemon_main(bar_name: &str, replaced: bool) {
         .expect("event thread");
 
     daemon.watch_mic_cam();
-    if has_aerospace {
+    if watch_windows {
         std::thread::Builder::new()
             .name("workspaces".into())
             .spawn(crate::workspaces::watch)
