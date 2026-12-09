@@ -8,6 +8,8 @@
   rustPlatform,
   cargo,
   rustc,
+  zlib,
+  sqlite,
   gum,
   sketchybar,
 }:
@@ -43,6 +45,13 @@ stdenv.mkDerivation (finalAttrs: {
     rustPlatform.cargoSetupHook
     cargo
     rustc
+  ];
+
+  # clawd writes its recoloured sprites with zlib; the bell reads the
+  # notification database with SQLite. The SDK has neither to link against here.
+  buildInputs = [
+    zlib
+    sqlite
   ];
 
   # The CLI puts gum and sketchybar on its PATH itself (baked), instead of a
