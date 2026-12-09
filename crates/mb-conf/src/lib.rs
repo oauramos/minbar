@@ -86,7 +86,9 @@ pub const OVERRIDE_KEYS: &[&str] = &[
 impl Settings {
     /// Defaults, minbar.conf, then layout.env (unless `MINBAR_NO_OVERRIDES=1`).
     pub fn load() -> Settings {
-        let no_ovr = std::env::var("MINBAR_NO_OVERRIDES").map(|v| v == "1").unwrap_or(false);
+        let no_ovr = std::env::var("MINBAR_NO_OVERRIDES")
+            .map(|v| v == "1")
+            .unwrap_or(false);
         Self::load_with(&conf_file(), (!no_ovr).then(layout_env).as_deref())
     }
 
@@ -96,8 +98,10 @@ impl Settings {
     }
 
     pub fn load_with(conf: &Path, overrides: Option<&Path>) -> Settings {
-        let mut raw: BTreeMap<String, String> =
-            DEFAULTS.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let mut raw: BTreeMap<String, String> = DEFAULTS
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
         if let Ok(text) = std::fs::read_to_string(conf) {
             for (k, v) in parse_shell_assignments(&text) {
                 raw.insert(k, v);
@@ -114,7 +118,11 @@ impl Settings {
     pub fn from_raw(raw: BTreeMap<String, String>) -> Settings {
         let get = |k: &str| raw.get(k).cloned().unwrap_or_default();
         let variant_raw = get("MINBAR_VARIANT");
-        let variant = if variant_raw == "mini" { Variant::Mini } else { Variant::Classic };
+        let variant = if variant_raw == "mini" {
+            Variant::Mini
+        } else {
+            Variant::Classic
+        };
         let font_size = match get("MINBAR_FONT_SIZE").as_str() {
             s @ ("10" | "11" | "12" | "13" | "14" | "15" | "16") => s.parse().unwrap(),
             _ => 13,
@@ -147,8 +155,12 @@ impl Settings {
             raw,
         };
         // config.sh normalises these two in place; keep raw in step.
-        s.raw.insert("MINBAR_FONT_SIZE".into(), s.font_size.to_string());
-        s.raw.insert("MINBAR_WORKSPACE_COUNT".into(), s.workspace_count.to_string());
+        s.raw
+            .insert("MINBAR_FONT_SIZE".into(), s.font_size.to_string());
+        s.raw.insert(
+            "MINBAR_WORKSPACE_COUNT".into(),
+            s.workspace_count.to_string(),
+        );
         s
     }
 
@@ -190,7 +202,9 @@ impl Settings {
 fn is_writable(p: &Path) -> bool {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
-    let Ok(c) = CString::new(p.as_os_str().as_bytes()) else { return false };
+    let Ok(c) = CString::new(p.as_os_str().as_bytes()) else {
+        return false;
+    };
     // SAFETY: valid C string.
     unsafe { libc::access(c.as_ptr(), libc::W_OK) == 0 }
 }
@@ -199,17 +213,21 @@ fn is_writable(p: &Path) -> bool {
 /// size and the count are checked the way config.sh checks them.
 pub fn apply_overrides(raw: &mut BTreeMap<String, String>, text: &str) {
     for line in text.lines() {
-        let Some((k, v)) = line.split_once('=') else { continue };
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
         match k {
-            "MINBAR_VARIANT" | "MINBAR_SHOW_STATS" | "MINBAR_SHOW_NETWORK" | "MINBAR_SHOW_WIFI_NAME"
+            "MINBAR_VARIANT"
+            | "MINBAR_SHOW_STATS"
+            | "MINBAR_SHOW_NETWORK"
+            | "MINBAR_SHOW_WIFI_NAME"
             | "MINBAR_FONT_SIZE" => {
                 raw.insert(k.to_string(), v.to_string());
             }
-            "MINBAR_WORKSPACE_COUNT" => {
-                if matches!(v.parse::<u32>(), Ok(1..=20)) && !v.starts_with('0') {
+            "MINBAR_WORKSPACE_COUNT"
+                if matches!(v.parse::<u32>(), Ok(1..=20)) && !v.starts_with('0') => {
                     raw.insert(k.to_string(), v.to_string());
                 }
-            }
             _ => {}
         }
     }
@@ -226,7 +244,10 @@ pub fn parse_shell_assignments(text: &str) -> Vec<(String, String)> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let line = line.strip_prefix("export ").map(str::trim_start).unwrap_or(line);
+        let line = line
+            .strip_prefix("export ")
+            .map(str::trim_start)
+            .unwrap_or(line);
         let Some(eq) = line.find('=') else { continue };
         let key = &line[..eq];
         if key.is_empty()
@@ -274,7 +295,10 @@ fn parse_shell_word(s: &str, earlier: &[(String, String)]) -> String {
             '"' => {
                 i += 1;
                 while i < chars.len() && chars[i] != '"' {
-                    if chars[i] == '\\' && i + 1 < chars.len() && matches!(chars[i + 1], '"' | '\\' | '$' | '`') {
+                    if chars[i] == '\\'
+                        && i + 1 < chars.len()
+                        && matches!(chars[i + 1], '"' | '\\' | '$' | '`')
+                    {
                         out.push(chars[i + 1]);
                         i += 2;
                     } else if chars[i] == '$' {
@@ -325,7 +349,10 @@ fn expand_var(s: &[char], earlier: &[(String, String)]) -> (String, usize) {
         }
         return ("$".into(), 1);
     }
-    let name: String = s[1..].iter().take_while(|c| c.is_ascii_alphanumeric() || **c == '_').collect();
+    let name: String = s[1..]
+        .iter()
+        .take_while(|c| c.is_ascii_alphanumeric() || **c == '_')
+        .collect();
     if name.is_empty() {
         return ("$".into(), 1);
     }
@@ -333,7 +360,9 @@ fn expand_var(s: &[char], earlier: &[(String, String)]) -> (String, usize) {
 }
 
 pub fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// `$MINBAR_CONF`, else `~/.config/minbar/minbar.conf`.
@@ -382,7 +411,9 @@ pub fn minbar_root() -> PathBuf {
     if let Some(p) = option_env!("MINBAR_ROOT_BAKED").filter(|p| !p.is_empty()) {
         return PathBuf::from(p);
     }
-    let exe = std::env::current_exe().ok().and_then(|p| p.canonicalize().ok());
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.canonicalize().ok());
     if let Some(exe) = exe {
         for dir in exe.ancestors().skip(1) {
             let share = dir.join("share/minbar");
@@ -436,7 +467,10 @@ not an assignment
     #[test]
     fn overrides_are_checked() {
         let mut raw = BTreeMap::new();
-        apply_overrides(&mut raw, "MINBAR_WORKSPACE_COUNT=21\nMINBAR_VARIANT=mini\nEVIL=1\n");
+        apply_overrides(
+            &mut raw,
+            "MINBAR_WORKSPACE_COUNT=21\nMINBAR_VARIANT=mini\nEVIL=1\n",
+        );
         assert_eq!(raw.get("MINBAR_WORKSPACE_COUNT"), None);
         assert_eq!(raw["MINBAR_VARIANT"], "mini");
         apply_overrides(&mut raw, "MINBAR_WORKSPACE_COUNT=12\n");
