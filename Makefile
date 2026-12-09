@@ -1,13 +1,15 @@
 # MinBar build.
 #   make                  the Rust executables (target/release) and the Simple Icons font into fonts/
+#                         (fonts/HackNerdFont-MinBar.ttf is committed: scripts/hack-subset.sh)
 #   make install PREFIX=… the install layout (Homebrew and Nix run this):
 #       bin/minbar                                    the one executable: the CLI, and by the name it
 #                                                     runs under, menus / mic-cam / menubar-alpha
 #       libexec/minbar/{menus,menubar-alpha,mic-cam}  links to bin/minbar
 #       libexec/minbar/clawd-hook                     clawd's Claude Code hook, lean: it runs at
 #                                                     every Claude Code event
+#       libexec/minbar/minbar-bar                     the bar (mb-render), which MinBar.app runs
 #       share/minbar/bar/minbarrc                     the bar's config program, a file of its own:
-#                                                     SketchyBar realpath()s its config, a link would
+#                                                     the bar realpath()s its config, a link would
 #                                                     run as minbar
 #       share/minbar/{clawd,fonts,app}
 #   make check            cargo fmt --check, clippy, the tests
@@ -22,7 +24,7 @@ PREFIX    ?= /usr/local
 # but runs through opt/. Only `install` bakes it; a plain build finds its
 # files next to itself.
 RUNTIME_PREFIX ?= $(PREFIX)
-# Extra PATH directories the CLI puts before the user's (Nix: sketchybar).
+# Extra PATH directories the CLI puts before the user's.
 EXTRA_PATH ?=
 BUILD     := build
 RELEASE   := target/release
@@ -42,7 +44,7 @@ SI_TARBALL ?= $(BUILD)/simple-icons-font-$(SI_VERSION).tgz
 all: binaries fonts
 
 binaries:
-	$(CARGO) build --release --locked -p minbar -p mb-bar -p mb-clawd
+	$(CARGO) build --release --locked -p minbar -p mb-bar -p mb-clawd -p mb-render
 
 fonts: fonts/simple-icons.tsv
 
@@ -69,11 +71,12 @@ fonts/simple-icons.tsv: $(if $(SI_DIR),,$(SI_TARBALL))
 install: fonts
 	MINBAR_PREFIX_BAKED=$(RUNTIME_PREFIX) MINBAR_ROOT_BAKED=$(RUNTIME_PREFIX)/share/minbar \
 	MINBAR_LIBEXEC_BAKED=$(RUNTIME_PREFIX)/libexec/minbar MINBAR_PATH_BAKED=$(EXTRA_PATH) \
-	  $(CARGO) build --release --locked -p minbar -p mb-bar -p mb-clawd
+	  $(CARGO) build --release --locked -p minbar -p mb-bar -p mb-clawd -p mb-render
 	install -d $(PREFIX)/bin $(PREFIX)/libexec/minbar $(PREFIX)/share/minbar/bar
 	install -m 0755 $(RELEASE)/minbar $(PREFIX)/bin/minbar
 	install -m 0755 $(RELEASE)/minbarrc $(PREFIX)/share/minbar/bar/minbarrc
 	install -m 0755 $(RELEASE)/minbar-clawd-hook $(PREFIX)/libexec/minbar/clawd-hook
+	install -m 0755 $(RELEASE)/minbar-bar $(PREFIX)/libexec/minbar/minbar-bar
 	for t in menus menubar-alpha mic-cam; do ln -sf ../../bin/minbar $(PREFIX)/libexec/minbar/$$t; done
 	cp -R clawd fonts app LICENSE NOTICE.md $(PREFIX)/share/minbar/
 

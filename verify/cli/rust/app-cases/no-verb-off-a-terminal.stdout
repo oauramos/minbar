@@ -1,7 +1,7 @@
-minbar — a macOS menu bar on SketchyBar. `minbar --…` passes through to `sketchybar --…`.
+minbar — a macOS menu bar. `minbar --…` goes to the bar (SketchyBar's commands).
 
 Install
-  minbar setup [--yes] [--no-hooks]   settings, app, agents, font, shortcut, hooks, permissions
+  minbar setup [--yes] [--no-hooks]   settings, app, agents, shortcut, hooks, permissions
   minbar uninstall [--yes]            undo setup (the formula stays: brew uninstall minbar)
   minbar app [--force]                (re)build and sign MinBar.app (/Applications)
   minbar identity [status|create]     the code-signing certificate that keeps permissions

@@ -3,7 +3,7 @@
   "name": "minbar",
   "run": [
     "./run.sh",
-    "shell"
+    "rust"
   ],
   "normalizers": {
     "settings-line": "Settings: ~/\\.config/minbar/minbar\\.conf \\(.*\\)\\."

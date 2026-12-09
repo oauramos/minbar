@@ -16,10 +16,10 @@ mod workspaces;
 use common::{die, Exit, R};
 
 const USAGE: &str = "\
-minbar — a macOS menu bar on SketchyBar. `minbar --…` passes through to `sketchybar --…`.
+minbar — a macOS menu bar. `minbar --…` goes to the bar (SketchyBar's commands).
 
 Install
-  minbar setup [--yes] [--no-hooks]   settings, app, agents, font, shortcut, hooks, permissions
+  minbar setup [--yes] [--no-hooks]   settings, app, agents, shortcut, hooks, permissions
   minbar uninstall [--yes]            undo setup (the formula stays: brew uninstall minbar)
   minbar app [--force]                (re)build and sign MinBar.app (/Applications)
   minbar identity [status|create]     the code-signing certificate that keeps permissions
@@ -123,7 +123,6 @@ fn verbs(verb: &str, rest: &[String]) -> R {
         "hooks" => install::do_hooks(arg(0)),
         "hotkey" => install::do_hotkey(arg(0)),
         "agents" => install::do_agents(arg(0)),
-        "font" => install::do_font(),
         "status" => tui::do_status(),
         "doctor" => tui::do_doctor(),
         "reload" => tui::do_reload(),
@@ -156,15 +155,15 @@ fn verbs(verb: &str, rest: &[String]) -> R {
     }
 }
 
-/// `minbar --…`: the `sketchybar` client's job, over Mach. The flags the
-/// client handles itself (version, starting a bar) still go to it.
+/// `minbar --…`: a message to the bar, over Mach, as the `sketchybar` client
+/// sent it. Starting a bar (`-c`) and its version go to the bar binary.
 fn passthrough(verb: &str, rest: &[String]) -> R {
     if matches!(verb, "-v" | "-c" | "--config") {
-        let bin = common::sketchybar_bin()?;
+        let bin = common::bar_bin()?;
         let err = std::os::unix::process::CommandExt::exec(
             std::process::Command::new(bin).arg(verb).args(rest),
         );
-        die!("sketchybar: {err}");
+        die!("minbar-bar: {err}");
     }
     let mut args = vec![verb];
     args.extend(rest.iter().map(String::as_str));

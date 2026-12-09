@@ -1,5 +1,5 @@
 {
-  description = "MinBar: a macOS menu bar on SketchyBar";
+  description = "MinBar: a native macOS menu bar";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 

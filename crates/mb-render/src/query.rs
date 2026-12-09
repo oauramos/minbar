@@ -3,6 +3,7 @@
 
 use serde_json::{json, Map, Value};
 
+use crate::ffi::CGSize;
 use crate::item::{Item, Kind};
 use crate::model::Model;
 use crate::parse::{format_bool, Rsp};
@@ -94,17 +95,25 @@ pub fn item(m: &Model, it: &Item) -> Value {
         POS_POPUP => "popup",
         _ => "invalid",
     };
+    // Every display has a window for every item; one not drawn there sits
+    // at SketchyBar's "nirvana" (-9999, -9999) with its last size.
     let mut rects = Map::new();
-    for (i, f) in it.frames.iter().enumerate() {
-        if let Some(f) = f {
-            rects.insert(
-                format!("display-{}", i + 1),
-                json!({
-                    "origin": [f.origin.x, f.origin.y],
-                    "size": [f.size.width, f.size.height],
-                }),
-            );
-        }
+    for d in &m.displays {
+        let k = d.adid as usize - 1;
+        let (o, s) = match it.frames.get(k).copied().flatten() {
+            Some(f) => ([f.origin.x, f.origin.y], [f.size.width, f.size.height]),
+            None => {
+                let s = it.last_sizes.get(k).copied().unwrap_or(CGSize {
+                    width: 1.0,
+                    height: 1.0,
+                });
+                ([-9999.0, -9999.0], [s.width, s.height])
+            }
+        };
+        rects.insert(
+            format!("display-{}", d.adid),
+            json!({ "origin": o, "size": s }),
+        );
     }
     let mut v = json!({
         "name": it.name,

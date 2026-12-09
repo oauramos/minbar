@@ -161,6 +161,9 @@ pub struct Item {
     pub env: Vec<(String, String)>,
     /// Window frame per display (index adid-1), global top-left coordinates.
     pub frames: Vec<Option<CGRect>>,
+    /// The last size drawn per display: a hidden item's window keeps it
+    /// (SketchyBar moves the window away without resizing it).
+    pub last_sizes: Vec<CGSize>,
 }
 
 impl Item {
@@ -202,6 +205,7 @@ impl Item {
             update_mask: 0,
             env: Vec::new(),
             frames: Vec::new(),
+            last_sizes: Vec::new(),
         }
     }
 
@@ -221,6 +225,7 @@ impl Item {
         it.parent = None;
         it.env.clear();
         it.frames.clear();
+        it.last_sizes.clear();
         it.associated_bar = 0;
         it.mouse_over = false;
         it.needs_update = true;

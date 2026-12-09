@@ -68,9 +68,9 @@ pub fn do_restart() -> R {
     if !plist.is_file() {
         die!("MinBar's agent is not installed (minbar setup)");
     }
-    install::do_app(&["--quiet"])?; // an upgraded sketchybar needs a fresh copy in MinBar.app
+    install::do_app(&["--quiet"])?; // an upgraded bar needs a fresh copy in MinBar.app
                                     // The app moved (MINBAR_APP_DIR): an agent the CLI wrote gets the new path.
-    let want = ctx().app.join("Contents/MacOS/sketchybar");
+    let want = ctx().app.join("Contents/MacOS/MinBar");
     let text = std::fs::read_to_string(&plist).unwrap_or_default();
     if install::writable(&plist) && !text.contains(&*want.to_string_lossy()) {
         install::do_agents("install")?;
@@ -681,11 +681,11 @@ pub fn do_doctor() -> R {
     if app_current(&s).unwrap_or(false) {
         d.ok(format!("MinBar.app current ({})", app_signature(&s)));
     } else {
-        d.bad("MinBar.app is stale or unsigned for this sketchybar: minbar restart rebuilds it");
+        d.bad("MinBar.app is stale or unsigned for this build: minbar restart rebuilds it");
     }
     if !has_identity(&s.signing_identity) {
         d.info(format!(
-            "no '{}' certificate: grants reset on every sketchybar upgrade (minbar identity create)",
+            "no '{}' certificate: grants reset on every MinBar upgrade (minbar identity create)",
             s.signing_identity
         ));
     }
@@ -723,11 +723,11 @@ pub fn do_doctor() -> R {
 
     let missing = fonts_missing();
     if missing.is_empty() {
-        d.ok("fonts installed");
+        d.ok("fonts shipped with the bar");
     } else {
         d.bad(format!(
-            "fonts missing: brew install --cask {}",
-            missing.join(" ")
+            "fonts missing from the install: {} (make fonts)",
+            missing.join(", ")
         ));
     }
 
@@ -766,7 +766,7 @@ pub fn do_doctor() -> R {
                 "workspace {focused} is focused but its pill is not lit; add to ~/.aerospace.toml:"
             ));
             println!("      exec-on-workspace-change = ['/bin/bash', '-c',");
-            println!("        'sketchybar --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE']");
+            println!("        'minbar --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE']");
         }
     }
 
@@ -824,7 +824,7 @@ pub fn do_inspect(item: &str) -> R {
     let mut item = item.to_string();
     if item.is_empty() {
         if !interactive() {
-            die!("inspect which item? (sketchybar --query bar lists them)");
+            die!("inspect which item? (minbar --query bar lists them)");
         }
         let mut items: Vec<String> = sb_query("bar")
             .and_then(|v| {

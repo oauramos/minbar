@@ -9,6 +9,8 @@ struct Sky {
     main_connection_id: Option<unsafe extern "C" fn() -> c_int>,
     set_blur: Option<unsafe extern "C" fn(c_int, u32, u32) -> i32>,
     autohide: Option<unsafe extern "C" fn(c_int, *mut c_int) -> i32>,
+    current_space: Option<unsafe extern "C" fn(c_int, *const c_void) -> u64>,
+    space_type: Option<unsafe extern "C" fn(c_int, u64) -> c_int>,
 }
 
 const PATH: &CStr = c"/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight";
@@ -38,6 +40,8 @@ fn sky() -> &'static Sky {
             main_connection_id: load!(c"SLSMainConnectionID"),
             set_blur: load!(c"SLSSetWindowBackgroundBlurRadius"),
             autohide: load!(c"SLSGetMenuBarAutohideEnabled"),
+            current_space: load!(c"SLSManagedDisplayGetCurrentSpace"),
+            space_type: load!(c"SLSSpaceGetType"),
         }
     })
 }
@@ -64,4 +68,40 @@ pub fn menu_bar_autohides() -> bool {
     // SAFETY: our connection and an out-pointer.
     unsafe { f(c, &mut status) };
     status != 0
+}
+
+#[link(name = "ColorSync", kind = "framework")]
+extern "C" {
+    fn CGDisplayCreateUUIDFromDisplayID(display: u32) -> *const c_void;
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    fn CFUUIDCreateString(alloc: *const c_void, uuid: *const c_void) -> *const c_void;
+    fn CFRelease(cf: *const c_void);
+}
+
+/// Is the display showing a fullscreen app's space (SketchyBar hides its bar
+/// there unless `show_in_fullscreen`)?
+pub fn fullscreen_space(did: u32) -> bool {
+    let s = sky();
+    let (Some(c), Some(current), Some(kind)) = (cid(), s.current_space, s.space_type) else {
+        return false;
+    };
+    // SAFETY: CF objects created and released here; SkyLight reads the UUID
+    // string and returns plain integers.
+    unsafe {
+        let uuid = CGDisplayCreateUUIDFromDisplayID(did);
+        if uuid.is_null() {
+            return false;
+        }
+        let text = CFUUIDCreateString(std::ptr::null(), uuid);
+        CFRelease(uuid);
+        if text.is_null() {
+            return false;
+        }
+        let sid = current(c, text);
+        CFRelease(text);
+        sid != 0 && kind(c, sid) == 4
+    }
 }

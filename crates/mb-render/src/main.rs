@@ -1,7 +1,6 @@
 //! `minbar-bar [--config <file>]`: the bar. With any other arguments it is a
 //! client, as `sketchybar --set …` is: the message goes to the running bar.
 
-
 fn usage() -> ! {
     eprintln!("usage: minbar-bar [--name <bar>] [--config <file>] | minbar-bar --<domain> …");
     std::process::exit(64)

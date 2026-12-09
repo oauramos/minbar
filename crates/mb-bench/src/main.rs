@@ -237,6 +237,8 @@ fn minbar_processes() -> Vec<Proc> {
         let joined = args.join(" ");
         let role = if path.ends_with("MinBar.app/Contents/MacOS/sketchybar") {
             "sketchybar (MinBar.app)"
+        } else if path.ends_with("MinBar.app/Contents/MacOS/MinBar") {
+            "native bar (MinBar.app)"
         } else if path.ends_with("/minbarrc")
             || args.first().is_some_and(|a| a.ends_with("/minbarrc"))
         {
@@ -277,7 +279,9 @@ fn snapshot(procs: &[Proc]) -> Usage {
 }
 
 fn which_bar(procs: &[Proc]) -> &'static str {
-    if procs.iter().any(|p| p.role == "minbarrc daemon") {
+    if procs.iter().any(|p| p.role == "native bar (MinBar.app)") {
+        "native"
+    } else if procs.iter().any(|p| p.role == "minbarrc daemon") {
         "rust"
     } else {
         "shell"

@@ -10,7 +10,6 @@
   rustc,
   zlib,
   sqlite,
-  sketchybar,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
@@ -53,17 +52,13 @@ stdenv.mkDerivation (finalAttrs: {
     sqlite
   ];
 
-  # The CLI puts sketchybar on its PATH itself (baked), instead of a
-  # wrapper script in front of every run: clawd's hooks run it on every
-  # Claude Code event, and the libexec links must reach the real executable.
   makeFlags = [
     "PREFIX=${placeholder "out"}"
     "SI_TARBALL=${finalAttrs.simpleIcons}"
-    "EXTRA_PATH=${lib.makeBinPath [ sketchybar ]}"
   ];
 
   meta = {
-    description = "Menu bar on SketchyBar: app menus, workspaces, controls, a bell and clawd";
+    description = "A native macOS menu bar: app menus, workspaces, controls, a bell and clawd";
     homepage = "https://github.com/oauramos/minbar";
     license = with lib.licenses; [
       gpl3Only

@@ -7,10 +7,8 @@
 #   3. Update url + sha256 below, copy this file into the tap, commit "minbar X.Y.Z".
 # Check locally: brew style Formula/minbar.rb; in a tap: brew audit --strict --new minbar,
 # brew install --build-from-source minbar, brew test minbar.
-# Users tap felixkratz/formulae and `brew trust --formula felixkratz/formulae/sketchybar`
-# first: Homebrew neither taps nor trusts a dependency's tap on its own.
 class Minbar < Formula
-  desc "Menu bar on SketchyBar: app menus, workspaces, controls, a bell and clawd"
+  desc "Native menu bar: app menus, workspaces, controls, a bell and clawd"
   homepage "https://github.com/oauramos/minbar"
   url "https://github.com/oauramos/minbar/archive/refs/tags/v0.2.2.tar.gz"
   sha256 "3e7cc04ee0fc559d98efb07198c1431af37b435eb740fc928086894be0839e5d"
@@ -18,7 +16,6 @@ class Minbar < Formula
   head "https://github.com/oauramos/minbar.git", branch: "main"
 
   depends_on "rust" => :build
-  depends_on "felixkratz/formulae/sketchybar"
   # The mic/camera watcher reads CoreAudio's per-process objects, new in macOS 14.2.
   depends_on macos: :sonoma
 
@@ -36,16 +33,13 @@ class Minbar < Formula
 
   def caveats
     <<~EOS
-      Set MinBar up (settings, the signed app, launchd agents, permissions;
-      it also offers the fonts, which are casks a formula cannot depend on):
+      Set MinBar up (settings, the signed app, launchd agents, permissions):
         minbar setup
-      Or install the fonts yourself:
-        brew install --cask font-hack-nerd-font font-sf-pro
-      Keep its macOS permissions across sketchybar upgrades (once per Mac):
+      Keep its macOS permissions across upgrades (once per Mac):
         minbar identity create
-      After `brew upgrade minbar` or `brew upgrade sketchybar`:
+      After `brew upgrade minbar`:
         minbar restart
-      If sketchybar runs as a brew service too, stop it (two bars would draw):
+      If SketchyBar runs as a brew service, stop it (two bars would draw):
         brew services stop sketchybar
     EOS
   end
@@ -56,6 +50,8 @@ class Minbar < Formula
     assert_path_exists libexec/"minbar/menubar-alpha"
     assert_path_exists libexec/"minbar/mic-cam"
     assert_predicate pkgshare/"bar/minbarrc", :executable?
+    assert_match "minbar-bar-v#{version}", shell_output("#{libexec}/minbar/minbar-bar --version")
+    assert_path_exists pkgshare/"fonts/HackNerdFont-MinBar.ttf"
     # One executable, told apart by the name it runs under.
     assert_match "-l | -s id/alias", shell_output("#{libexec}/minbar/menus")
     assert_match "mic-cam --watch", shell_output("#{libexec}/minbar/mic-cam --bogus 2>&1", 64)
