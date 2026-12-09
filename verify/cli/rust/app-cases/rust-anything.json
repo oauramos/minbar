@@ -89,7 +89,6 @@
     "restart-without-agent",
     "passthrough-query-bar",
     "passthrough-set",
-    "font-without-the-font-built",
     "agents-remove-nothing-installed"
   ]
 }

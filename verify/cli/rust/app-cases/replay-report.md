@@ -2,7 +2,7 @@
 
 Build: `./run.sh rust`
 
-Passed: 78/78
+Passed: 77/77
 
 Fallback rate: not reported by this build
 

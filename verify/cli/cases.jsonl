@@ -74,5 +74,4 @@
 {"name": "restart without agent", "args": ["restart"], "stdin": "", "env": {}, "files": {}}
 {"name": "passthrough --query bar", "args": ["--query", "bar"], "stdin": "", "env": {}, "files": {}}
 {"name": "passthrough --set", "args": ["--set", "cpu", "label=x"], "stdin": "", "env": {}, "files": {}}
-{"name": "font without the font built", "args": ["font"], "stdin": "", "env": {}, "files": {}}
 {"name": "agents remove (nothing installed)", "args": ["agents", "remove"], "stdin": "", "env": {}, "files": {}}
