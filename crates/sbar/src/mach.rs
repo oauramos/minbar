@@ -91,13 +91,45 @@ pub const fn msgh_bits_set(remote: u32, local: u32, voucher: u32, other: u32) ->
 
 extern "C" {
     static mach_task_self_: mach_port_t;
-    pub fn task_get_special_port(task: mach_port_t, which: i32, port: *mut mach_port_t) -> kern_return_t;
-    pub fn bootstrap_look_up(bp: mach_port_t, name: *const c_char, sp: *mut mach_port_t) -> kern_return_t;
-    pub fn bootstrap_register(bp: mach_port_t, name: *const c_char, sp: mach_port_t) -> kern_return_t;
-    pub fn mach_port_allocate(task: mach_port_t, right: u32, name: *mut mach_port_t) -> kern_return_t;
-    pub fn mach_port_insert_right(task: mach_port_t, name: mach_port_t, poly: mach_port_t, poly_type: u32) -> kern_return_t;
-    pub fn mach_port_set_attributes(task: mach_port_t, name: mach_port_t, flavor: i32, info: *mut i32, count: u32) -> kern_return_t;
-    pub fn mach_port_mod_refs(task: mach_port_t, name: mach_port_t, right: u32, delta: i32) -> kern_return_t;
+    pub fn task_get_special_port(
+        task: mach_port_t,
+        which: i32,
+        port: *mut mach_port_t,
+    ) -> kern_return_t;
+    pub fn bootstrap_look_up(
+        bp: mach_port_t,
+        name: *const c_char,
+        sp: *mut mach_port_t,
+    ) -> kern_return_t;
+    pub fn bootstrap_register(
+        bp: mach_port_t,
+        name: *const c_char,
+        sp: mach_port_t,
+    ) -> kern_return_t;
+    pub fn mach_port_allocate(
+        task: mach_port_t,
+        right: u32,
+        name: *mut mach_port_t,
+    ) -> kern_return_t;
+    pub fn mach_port_insert_right(
+        task: mach_port_t,
+        name: mach_port_t,
+        poly: mach_port_t,
+        poly_type: u32,
+    ) -> kern_return_t;
+    pub fn mach_port_set_attributes(
+        task: mach_port_t,
+        name: mach_port_t,
+        flavor: i32,
+        info: *mut i32,
+        count: u32,
+    ) -> kern_return_t;
+    pub fn mach_port_mod_refs(
+        task: mach_port_t,
+        name: mach_port_t,
+        right: u32,
+        delta: i32,
+    ) -> kern_return_t;
     pub fn mach_port_deallocate(task: mach_port_t, name: mach_port_t) -> kern_return_t;
     pub fn mach_msg(
         msg: *mut mach_msg_header_t,

@@ -56,7 +56,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// The bar's name: `BAR_NAME` (SketchyBar exports it to its config and
 /// scripts), else `sketchybar`.
 pub fn default_bar_name() -> String {
-    std::env::var("BAR_NAME").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "sketchybar".into())
+    std::env::var("BAR_NAME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "sketchybar".into())
 }
 
 /// A connection to a running bar. Cheap; the port is looked up lazily and
@@ -79,15 +82,21 @@ impl Bar {
     }
 
     pub fn named(name: &str) -> Self {
-        let record = std::env::var_os("SBAR_RECORD").filter(|p| !p.is_empty()).map(|p| {
-            let f = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&p)
-                .unwrap_or_else(|e| panic!("SBAR_RECORD {}: {e}", p.to_string_lossy()));
-            Mutex::new(f)
-        });
-        Bar { name: name.to_string(), port: AtomicU32::new(0), record }
+        let record = std::env::var_os("SBAR_RECORD")
+            .filter(|p| !p.is_empty())
+            .map(|p| {
+                let f = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&p)
+                    .unwrap_or_else(|e| panic!("SBAR_RECORD {}: {e}", p.to_string_lossy()));
+                Mutex::new(f)
+            });
+        Bar {
+            name: name.to_string(),
+            port: AtomicU32::new(0),
+            record,
+        }
     }
 
     pub fn name(&self) -> &str {
@@ -108,7 +117,8 @@ impl Bar {
         if cached != 0 && !fresh {
             return Ok(cached);
         }
-        let port = lookup(&format!("git.felix.{}", self.name)).ok_or_else(|| Error::NotRunning(self.name.clone()))?;
+        let port = lookup(&format!("git.felix.{}", self.name))
+            .ok_or_else(|| Error::NotRunning(self.name.clone()))?;
         self.port.store(port, Ordering::Relaxed);
         Ok(port)
     }
@@ -223,9 +233,19 @@ fn send_raw(port: mach_port_t, payload: &[u8], reply: mach_port_t) -> mach_msg_r
     let mut msg = Message {
         header: mach_msg_header_t {
             msgh_bits: if reply != MACH_PORT_NULL {
-                msgh_bits_set(MACH_MSG_TYPE_COPY_SEND, MACH_MSG_TYPE_MAKE_SEND, 0, MACH_MSGH_BITS_COMPLEX)
+                msgh_bits_set(
+                    MACH_MSG_TYPE_COPY_SEND,
+                    MACH_MSG_TYPE_MAKE_SEND,
+                    0,
+                    MACH_MSGH_BITS_COMPLEX,
+                )
             } else {
-                msgh_bits_set(MACH_MSG_TYPE_COPY_SEND & MACH_MSGH_BITS_REMOTE_MASK, 0, 0, MACH_MSGH_BITS_COMPLEX)
+                msgh_bits_set(
+                    MACH_MSG_TYPE_COPY_SEND & MACH_MSGH_BITS_REMOTE_MASK,
+                    0,
+                    0,
+                    MACH_MSGH_BITS_COMPLEX,
+                )
             },
             msgh_size: std::mem::size_of::<Message>() as u32,
             msgh_remote_port: port,
@@ -284,7 +304,10 @@ fn receive(port: mach_port_t, timeout_ms: Option<u32>) -> Option<Vec<u8>> {
     let desc = buf.message.descriptor;
     let addr = desc.address;
     let size = desc.size as usize;
-    let out = if buf.message.header.msgh_bits & MACH_MSGH_BITS_COMPLEX != 0 && !addr.is_null() && size > 0 {
+    let out = if buf.message.header.msgh_bits & MACH_MSGH_BITS_COMPLEX != 0
+        && !addr.is_null()
+        && size > 0
+    {
         // SAFETY: the kernel mapped `size` bytes at `addr` for this message.
         unsafe { std::slice::from_raw_parts(addr as *const u8, size).to_vec() }
     } else {
@@ -345,13 +368,20 @@ impl Event {
                 break;
             }
             let v = parts.next().unwrap_or_default();
-            vars.push((String::from_utf8_lossy(k).into_owned(), String::from_utf8_lossy(v).into_owned()));
+            vars.push((
+                String::from_utf8_lossy(k).into_owned(),
+                String::from_utf8_lossy(v).into_owned(),
+            ));
         }
         Event { vars }
     }
 
     pub fn get(&self, key: &str) -> Option<&str> {
-        self.vars.iter().rev().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+        self.vars
+            .iter()
+            .rev()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.as_str())
     }
 
     /// `NAME`: the item the event is for.
@@ -400,7 +430,13 @@ impl EventServer {
                 return Err(Error::Mach("mach_port_allocate", kr));
             }
             let mut limits = [MACH_PORT_QLIMIT_LARGE];
-            mach_port_set_attributes(task, port, MACH_PORT_LIMITS_INFO, limits.as_mut_ptr(), MACH_PORT_LIMITS_INFO_COUNT);
+            mach_port_set_attributes(
+                task,
+                port,
+                MACH_PORT_LIMITS_INFO,
+                limits.as_mut_ptr(),
+                MACH_PORT_LIMITS_INFO_COUNT,
+            );
             let kr = mach_port_insert_right(task, port, port, MACH_MSG_TYPE_MAKE_SEND);
             if kr != KERN_SUCCESS {
                 return Err(Error::Mach("mach_port_insert_right", kr));
@@ -411,7 +447,10 @@ impl EventServer {
                 return Err(Error::Mach("bootstrap_register", kr));
             }
         }
-        Ok(EventServer { port, name: name.to_string() })
+        Ok(EventServer {
+            port,
+            name: name.to_string(),
+        })
     }
 
     pub fn name(&self) -> &str {
@@ -596,10 +635,24 @@ mod tests {
     #[test]
     fn batch_builds_shell_order() {
         let mut b = Batch::new();
-        b.add_item("clock", "right").set("clock", ["update_freq=10", "icon=x"]).subscribe("clock", ["system_woke"]);
+        b.add_item("clock", "right")
+            .set("clock", ["update_freq=10", "icon=x"])
+            .subscribe("clock", ["system_woke"]);
         assert_eq!(
             b.args,
-            ["--add", "item", "clock", "right", "--set", "clock", "update_freq=10", "icon=x", "--subscribe", "clock", "system_woke"]
+            [
+                "--add",
+                "item",
+                "clock",
+                "right",
+                "--set",
+                "clock",
+                "update_freq=10",
+                "icon=x",
+                "--subscribe",
+                "clock",
+                "system_woke"
+            ]
         );
     }
 }

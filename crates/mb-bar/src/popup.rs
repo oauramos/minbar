@@ -1,0 +1,193 @@
+//! plugins/popup.sh: a menu hanging from an item closes however the mouse
+//! leaves it.
+//!
+//! An open menu keeps a record of the item that opened it and of every item
+//! the mouse entered since. On a mouse.exited, wait 0.4 s (long enough to
+//! cross from the item into its menu), then close if nothing was entered after
+//! the exit and the last item entered is the one just left — or at once when
+//! the mouse left the bar altogether (mouse.exited.global). SketchyBar does
+//! not order its hover events across items, which is why the decision looks
+//! at the order the daemon saw them in, not at which event came last.
+//! The shell kept the record in a file and ordered events by PID; here it is
+//! a counter.
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use sbar::{Batch, Event};
+
+use crate::daemon::Daemon;
+
+#[derive(Default)]
+pub(crate) struct Popups {
+    /// Open menus by group: (event order, item entered), the opener first.
+    open: HashMap<String, Vec<(u64, String)>>,
+    seq: u64,
+}
+
+impl Popups {
+    fn next(&mut self) -> u64 {
+        self.seq += 1;
+        self.seq
+    }
+}
+
+/// What a click on a popup row does.
+#[derive(Clone, Debug)]
+pub(crate) enum RowAction {
+    /// A control's On / Off / Settings.
+    Tray { item: String, verb: String },
+    /// The workspace menu: pin the front app (`workspaces.sh set ID NAME WS`).
+    Pin {
+        owner: String,
+        id: String,
+        app: String,
+        ws: String,
+    },
+    /// A row that only informs.
+    Inert,
+}
+
+pub(crate) const CONTROLS: [&str; 5] = ["connection", "wifi", "bluetooth", "caffeine", "tailscale"];
+
+/// The menu an item belongs to: a control and its rows; the workspace pills,
+/// their menu's rows and the bar-wide watcher; the mic/camera items and rows.
+pub(crate) fn group_of(item: &str) -> Option<String> {
+    let base = item.split(".row.").next().unwrap_or(item);
+    if CONTROLS.contains(&base) {
+        return Some(base.to_string());
+    }
+    if item.starts_with("space.") || item.starts_with("wsmenu.") || item == "ws_menu" {
+        return Some("workspace".into());
+    }
+    if item.starts_with("mic_cam.") && item != "mic_cam.sep" {
+        return Some("mic_cam".into());
+    }
+    None
+}
+
+impl Daemon {
+    /// Hover events of any menu's items, and clicks on popup rows. True when
+    /// the event was one of those (handled here).
+    pub(crate) fn on_popup_event(&mut self, ev: &Event) -> bool {
+        let name = ev.name();
+        let sender = ev.sender();
+        let Some(group) = group_of(name) else {
+            return false;
+        };
+        match sender {
+            "mouse.entered" | "mouse.exited" | "mouse.exited.global" => {
+                self.hover(&group, name, sender);
+                true
+            }
+            "mouse.clicked" if self.rows.contains_key(name) => {
+                let action = self.rows[name].clone();
+                self.row_clicked(action);
+                true
+            }
+            // A row's other events (it has the daemon as helper, nothing else).
+            _ => name.contains(".row.") || name.starts_with("wsmenu.") || name == "ws_menu",
+        }
+    }
+
+    fn hover(&mut self, group: &str, item: &str, sender: &str) {
+        match sender {
+            "mouse.entered" => {
+                let seq = self.popups.next();
+                if let Some(v) = self.popups.open.get_mut(group) {
+                    v.push((seq, item.to_string()));
+                }
+            }
+            _ => {
+                if !self.popups.open.contains_key(group) {
+                    return;
+                }
+                let mine = self.popups.next();
+                let global = sender == "mouse.exited.global";
+                let (group, item) = (group.to_string(), item.to_string());
+                self.later(Duration::from_millis(400), move |d| {
+                    let Some(v) = d.popups.open.get(&group) else {
+                        return;
+                    };
+                    let Some((last, over)) = v.iter().max_by_key(|(s, _)| *s) else {
+                        return;
+                    };
+                    if mine > *last && (global || *over == item) {
+                        d.popup_close(&group);
+                    }
+                });
+            }
+        }
+    }
+
+    /// popup_start: `item` opened the `group` menu.
+    pub(crate) fn popup_start(&mut self, group: &str, item: &str) {
+        let seq = self.popups.next();
+        self.popups
+            .open
+            .insert(group.to_string(), vec![(seq, item.to_string())]);
+    }
+
+    /// popup_close: forget the menu and hide it.
+    pub(crate) fn popup_close(&mut self, group: &str) {
+        self.popups.open.remove(group);
+        let mut b = Batch::new();
+        match group {
+            "workspace" => b.set("/space\\..*/", ["popup.drawing=off"]),
+            "mic_cam" => b.set("mic_cam.1", ["popup.drawing=off"]),
+            item => b.set(item, ["popup.drawing=off"]),
+        };
+        self.send(&b);
+    }
+
+    /// Forget the menu without hiding it (rm "$POPUP_STATE"): its item is
+    /// being hidden anyway.
+    pub(crate) fn popup_forget(&mut self, group: &str) {
+        self.popups.open.remove(group);
+    }
+
+    /// popup_is_open: does the bar draw `item`'s popup? Asked of the bar, as
+    /// the shell did: the bar is the one that knows.
+    pub(crate) fn popup_is_open(&self, item: &str) -> bool {
+        self.bar
+            .query(item)
+            .ok()
+            .and_then(|v| v["popup"]["drawing"].as_str().map(|s| s == "on"))
+            .unwrap_or(false)
+    }
+
+    /// Forget the rows matching `prefix` (they were removed from the bar).
+    pub(crate) fn forget_rows(&mut self, prefix: &str) {
+        self.rows.retain(|k, _| !k.starts_with(prefix));
+    }
+
+    fn row_clicked(&mut self, action: RowAction) {
+        match action {
+            RowAction::Tray { item, verb } => self.tray_verb(&item, &verb),
+            RowAction::Pin { owner, id, app, ws } => {
+                let (name, ids) = crate::workspaces::family(&id, &app);
+                let _ = crate::workspaces::set(&name, &ws, &ids);
+                self.popups.open.remove("workspace");
+                self.set(&owner, ["popup.drawing=off"]);
+            }
+            RowAction::Inert => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::group_of;
+
+    #[test]
+    fn groups() {
+        assert_eq!(group_of("wifi").as_deref(), Some("wifi"));
+        assert_eq!(group_of("wifi.row.2").as_deref(), Some("wifi"));
+        assert_eq!(group_of("space.3").as_deref(), Some("workspace"));
+        assert_eq!(group_of("wsmenu.1").as_deref(), Some("workspace"));
+        assert_eq!(group_of("ws_menu").as_deref(), Some("workspace"));
+        assert_eq!(group_of("mic_cam.row.1").as_deref(), Some("mic_cam"));
+        assert_eq!(group_of("mic_cam.sep"), None);
+        assert_eq!(group_of("cpu"), None);
+    }
+}
