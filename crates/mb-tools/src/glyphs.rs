@@ -20,9 +20,13 @@ fn main() {
     });
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     for icon in icons {
-        let (Some(slug), Some(code)) = (icon["slug"].as_str(), icon["code"].as_str()) else { continue };
+        let (Some(slug), Some(code)) = (icon["slug"].as_str(), icon["code"].as_str()) else {
+            continue;
+        };
         // `code` is the private-use codepoint in hex, written out as UTF-8.
-        let Some(glyph) = u32::from_str_radix(code, 16).ok().and_then(char::from_u32) else { continue };
+        let Some(glyph) = u32::from_str_radix(code, 16).ok().and_then(char::from_u32) else {
+            continue;
+        };
         writeln!(out, "{slug}\t{glyph}").unwrap();
     }
 }

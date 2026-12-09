@@ -111,7 +111,13 @@ fn coalition_of(pid: i32) -> Option<u64> {
     let mut ci = PidCoalitionInfo::default();
     // SAFETY: buffer of the size passed.
     let n = unsafe {
-        proc_pidinfo(pid, PROC_PIDCOALITIONINFO, 0, (&mut ci as *mut PidCoalitionInfo).cast(), std::mem::size_of::<PidCoalitionInfo>() as i32)
+        proc_pidinfo(
+            pid,
+            PROC_PIDCOALITIONINFO,
+            0,
+            (&mut ci as *mut PidCoalitionInfo).cast(),
+            std::mem::size_of::<PidCoalitionInfo>() as i32,
+        )
     };
     (n > 0 && ci.coalition_id[0] != 0).then_some(ci.coalition_id[0])
 }
@@ -119,7 +125,9 @@ fn coalition_of(pid: i32) -> Option<u64> {
 fn coalition_usage(cid: u64) -> Option<Usage> {
     let mut buf = [0u64; 128];
     // SAFETY: the kernel copies at most `sz` bytes into buf.
-    let r = unsafe { coalition_info_resource_usage(cid, buf.as_mut_ptr().cast(), std::mem::size_of_val(&buf)) };
+    let r = unsafe {
+        coalition_info_resource_usage(cid, buf.as_mut_ptr().cast(), std::mem::size_of_val(&buf))
+    };
     if r != 0 {
         return None;
     }
@@ -158,14 +166,30 @@ fn args_of(pid: i32) -> Vec<String> {
     let mut size: libc::size_t = 0;
     // SAFETY: size query, then a buffer of that size.
     unsafe {
-        if libc::sysctl(mib.as_mut_ptr(), 3, std::ptr::null_mut(), &mut size, std::ptr::null_mut(), 0) != 0 {
+        if libc::sysctl(
+            mib.as_mut_ptr(),
+            3,
+            std::ptr::null_mut(),
+            &mut size,
+            std::ptr::null_mut(),
+            0,
+        ) != 0
+        {
             return vec![];
         }
     }
     let mut buf = vec![0u8; size];
     // SAFETY: as above.
     unsafe {
-        if libc::sysctl(mib.as_mut_ptr(), 3, buf.as_mut_ptr().cast(), &mut size, std::ptr::null_mut(), 0) != 0 {
+        if libc::sysctl(
+            mib.as_mut_ptr(),
+            3,
+            buf.as_mut_ptr().cast(),
+            &mut size,
+            std::ptr::null_mut(),
+            0,
+        ) != 0
+        {
             return vec![];
         }
     }
@@ -176,7 +200,10 @@ fn args_of(pid: i32) -> Vec<String> {
     let argc = i32::from_ne_bytes(buf[..4].try_into().unwrap()) as usize;
     let mut parts = buf[4..].split(|&b| b == 0).filter(|s| !s.is_empty());
     parts.next(); // the executable path
-    parts.take(argc).map(|s| String::from_utf8_lossy(s).into_owned()).collect()
+    parts
+        .take(argc)
+        .map(|s| String::from_utf8_lossy(s).into_owned())
+        .collect()
 }
 
 /// Physical footprint, as Activity Monitor's Memory column shows it.
@@ -210,7 +237,9 @@ fn minbar_processes() -> Vec<Proc> {
         let joined = args.join(" ");
         let role = if path.ends_with("MinBar.app/Contents/MacOS/sketchybar") {
             "sketchybar (MinBar.app)"
-        } else if path.ends_with("/minbarrc") || args.first().is_some_and(|a| a.ends_with("/minbarrc")) {
+        } else if path.ends_with("/minbarrc")
+            || args.first().is_some_and(|a| a.ends_with("/minbarrc"))
+        {
             "minbarrc daemon"
         } else if joined.contains("clawd.plugin.sh __clawd_") {
             "clawd animation loop (sh)"
@@ -223,7 +252,11 @@ fn minbar_processes() -> Vec<Proc> {
         } else {
             continue;
         };
-        out.push(Proc { pid, role: role.into(), coalition: coalition_of(pid) });
+        out.push(Proc {
+            pid,
+            role: role.into(),
+            coalition: coalition_of(pid),
+        });
     }
     out
 }
@@ -255,7 +288,8 @@ fn which_bar(procs: &[Proc]) -> &'static str {
 /// depends on it (a working session hammers non-stop).
 fn clawd_states() -> BTreeMap<String, u32> {
     let mut m = BTreeMap::new();
-    let cache = std::env::var("XDG_CACHE_HOME").unwrap_or_else(|_| format!("{}/.cache", std::env::var("HOME").unwrap_or_default()));
+    let cache = std::env::var("XDG_CACHE_HOME")
+        .unwrap_or_else(|_| format!("{}/.cache", std::env::var("HOME").unwrap_or_default()));
     let dir = format!("{cache}/sketchybar-clawd/sessions");
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {
@@ -283,7 +317,17 @@ struct Opts {
 }
 
 fn parse(args: &[String]) -> Opts {
-    let mut o = Opts { seconds: 300, label: None, out: None, runs: 5, count: 50, gap_ms: 200, event: None, vars: vec![], cmd: vec![] };
+    let mut o = Opts {
+        seconds: 300,
+        label: None,
+        out: None,
+        runs: 5,
+        count: 50,
+        gap_ms: 200,
+        event: None,
+        vars: vec![],
+        cmd: vec![],
+    };
     let mut i = 0;
     while i < args.len() {
         let v = || args.get(i + 1).cloned().unwrap_or_default();
@@ -312,10 +356,17 @@ fn parse(args: &[String]) -> Opts {
 
 fn record(o: &Opts, mut v: Value) {
     v["label"] = json!(o.label.clone().unwrap_or_default());
-    v["at"] = json!(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs());
+    v["at"] = json!(std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs());
     let line = serde_json::to_string(&v).unwrap();
     if let Some(path) = &o.out {
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).expect("--out");
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .expect("--out");
         writeln!(f, "{line}").unwrap();
     }
     println!("{line}");
@@ -353,7 +404,9 @@ fn per_coalition(procs: &[Proc]) -> BTreeMap<u64, (String, Usage)> {
     let mut m: BTreeMap<u64, (String, Usage)> = BTreeMap::new();
     for p in procs {
         let Some(c) = p.coalition else { continue };
-        let e = m.entry(c).or_insert_with(|| (String::new(), coalition_usage(c).unwrap_or_default()));
+        let e = m
+            .entry(c)
+            .or_insert_with(|| (String::new(), coalition_usage(c).unwrap_or_default()));
         if !e.0.contains(&p.role) {
             if !e.0.is_empty() {
                 e.0.push_str(" + ");
@@ -389,7 +442,10 @@ fn steady(o: &Opts) {
     v["bar"] = json!(which_bar(&procs));
     v["seconds"] = json!(secs);
     v["memory_mb"] = json!(mem as f64 / 1048576.0);
-    v["processes"] = json!(procs_after.iter().map(|p| p.role.clone()).collect::<Vec<_>>());
+    v["processes"] = json!(procs_after
+        .iter()
+        .map(|p| p.role.clone())
+        .collect::<Vec<_>>());
     v["clawd_before"] = json!(states_before);
     v["clawd_after"] = json!(clawd_states());
     record(o, v);
@@ -402,8 +458,14 @@ fn storm(o: &Opts) {
         std::process::exit(64)
     };
     let bar = sbar::Bar::new();
-    let vars: Vec<(String, String)> =
-        o.vars.iter().filter_map(|kv| kv.split_once('=').map(|(k, v)| (k.to_string(), v.to_string()))).collect();
+    let vars: Vec<(String, String)> = o
+        .vars
+        .iter()
+        .filter_map(|kv| {
+            kv.split_once('=')
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+        })
+        .collect();
     let vars_ref: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     let procs = minbar_processes();
     // Let what the previous event started finish before counting.
@@ -425,7 +487,9 @@ fn storm(o: &Opts) {
     let base = snapshot(&procs) - b;
     let base_scaled = |x: u64| (x as f64 * secs / t2.elapsed().as_secs_f64()) as u64;
     let net_cpu = d.cpu_ns.saturating_sub(base_scaled(base.cpu_ns));
-    let net_tasks = d.tasks_started.saturating_sub(base_scaled(base.tasks_started));
+    let net_tasks = d
+        .tasks_started
+        .saturating_sub(base_scaled(base.tasks_started));
     record(
         o,
         json!({
@@ -498,7 +562,11 @@ fn reload(o: &Opts) {
     let mut cpus = Vec::new();
     let mut tasks = Vec::new();
     for _ in 0..o.runs {
-        let expected = bar.query("bar").ok().and_then(|v| v["items"].as_array().map(|a| a.len())).unwrap_or(0);
+        let expected = bar
+            .query("bar")
+            .ok()
+            .and_then(|v| v["items"].as_array().map(|a| a.len()))
+            .unwrap_or(0);
         std::thread::sleep(Duration::from_secs(3));
         let procs = minbar_processes();
         let a = snapshot(&procs);
@@ -508,7 +576,11 @@ fn reload(o: &Opts) {
         // for half a second (clawd, the last block, adds its items last).
         let mut stable_since: Option<Instant> = None;
         while t.elapsed() < Duration::from_secs(60) {
-            let n = bar.query("bar").ok().and_then(|v| v["items"].as_array().map(|a| a.len())).unwrap_or(0);
+            let n = bar
+                .query("bar")
+                .ok()
+                .and_then(|v| v["items"].as_array().map(|a| a.len()))
+                .unwrap_or(0);
             if n >= expected && expected > 0 {
                 let s = *stable_since.get_or_insert_with(Instant::now);
                 if s.elapsed() >= Duration::from_millis(500) {
@@ -519,7 +591,9 @@ fn reload(o: &Opts) {
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        let wall = stable_since.map(|s| s.duration_since(t)).unwrap_or(t.elapsed());
+        let wall = stable_since
+            .map(|s| s.duration_since(t))
+            .unwrap_or(t.elapsed());
         // The load's own work, without the half-second check.
         std::thread::sleep(Duration::from_secs(2));
         let procs = minbar_processes();
@@ -546,7 +620,10 @@ fn reload(o: &Opts) {
 /// Results by kind, label against label.
 fn report(path: &str) {
     let text = std::fs::read_to_string(path).expect("results file");
-    let rows: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+    let rows: Vec<Value> = text
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect();
     let mut by: BTreeMap<(String, String, String), Vec<&Value>> = BTreeMap::new();
     for r in &rows {
         let kind = r["kind"].as_str().unwrap_or("").to_string();
@@ -555,9 +632,13 @@ fn report(path: &str) {
             "hook" => String::new(),
             _ => String::new(),
         };
-        by.entry((kind, what, r["label"].as_str().unwrap_or("").to_string())).or_default().push(r);
+        by.entry((kind, what, r["label"].as_str().unwrap_or("").to_string()))
+            .or_default()
+            .push(r);
     }
-    let mean = |v: &[&Value], k: &str| v.iter().filter_map(|r| r[k].as_f64()).sum::<f64>() / v.len().max(1) as f64;
+    let mean = |v: &[&Value], k: &str| {
+        v.iter().filter_map(|r| r[k].as_f64()).sum::<f64>() / v.len().max(1) as f64
+    };
     for ((kind, what, label), v) in &by {
         let line = match kind.as_str() {
             "steady" => format!(
@@ -596,7 +677,11 @@ fn main() {
         Some("storm") => storm(&parse(rest)),
         Some("hook") => hook(&parse(rest)),
         Some("reload") => reload(&parse(rest)),
-        Some("report") => report(rest.first().map(String::as_str).unwrap_or("bench/results.jsonl")),
+        Some("report") => report(
+            rest.first()
+                .map(String::as_str)
+                .unwrap_or("bench/results.jsonl"),
+        ),
         Some(other) => {
             eprintln!("minbar-bench: unknown command {other} (show | steady | storm | hook | reload | report)");
             std::process::exit(64);
