@@ -27,7 +27,8 @@ pub fn helper_name(bar: &str) -> String {
     format!("com.github.oauramos.minbar.{bar}")
 }
 
-fn pid_file(bar: &str) -> PathBuf {
+/// Where the daemon of a bar writes its pid (`minbar status` reads it).
+pub fn pid_file(bar: &str) -> PathBuf {
     mb_conf::tmp_dir().join(format!("minbar.{bar}.daemon.pid"))
 }
 
