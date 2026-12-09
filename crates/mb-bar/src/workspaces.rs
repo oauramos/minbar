@@ -130,7 +130,8 @@ pub fn rules_without_overrides() -> Vec<Rule> {
 fn lookup_in(rules: &[Rule], id: &str) -> String {
     let id = id.to_lowercase();
     rules
-        .iter().rfind(|r| r.id.to_lowercase() == id)
+        .iter()
+        .rfind(|r| r.id.to_lowercase() == id)
         .map(|r| r.workspace.clone())
         .unwrap_or_else(|| "dynamic".into())
 }
@@ -172,7 +173,8 @@ pub fn family(id: &str, name: &str) -> (String, Vec<String>) {
 fn family_in(rules: &[Rule], id: &str, name: &str) -> (String, Vec<String>) {
     let lid = id.to_lowercase();
     let hit = rules
-        .iter().rfind(|r| r.id.to_lowercase() == lid)
+        .iter()
+        .rfind(|r| r.id.to_lowercase() == lid)
         .map(|r| r.name.clone());
     match hit {
         None => (name.to_string(), vec![id.to_string()]),
