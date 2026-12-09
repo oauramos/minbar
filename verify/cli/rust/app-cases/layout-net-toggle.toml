@@ -1,0 +1,5 @@
+bin.name = "minbar"
+args = ["layout", "net", "toggle"]
+status.code = 0
+fs.sandbox = true
+fs.base = "layout-net-toggle.in"

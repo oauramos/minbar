@@ -1,0 +1,4 @@
+bin.name = "minbar"
+args = ["hooks", "status"]
+status.code = 0
+fs.sandbox = true

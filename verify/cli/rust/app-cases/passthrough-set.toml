@@ -1,0 +1,4 @@
+bin.name = "minbar"
+args = ["--set", "cpu", "label=x"]
+status.code = 0
+fs.sandbox = true

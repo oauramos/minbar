@@ -1,0 +1,5 @@
+bin.name = "minbar"
+args = ["layout", "wifi", "toggle"]
+status.code = 0
+fs.sandbox = true
+fs.base = "layout-wifi-toggle.in"

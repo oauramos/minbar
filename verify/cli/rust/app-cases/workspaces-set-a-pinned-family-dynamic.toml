@@ -1,0 +1,5 @@
+bin.name = "minbar"
+args = ["workspaces", "set", "Chrome", "dynamic"]
+status.code = 0
+fs.sandbox = true
+fs.base = "workspaces-set-a-pinned-family-dynamic.in"

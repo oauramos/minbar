@@ -10,7 +10,7 @@ shift
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 export HOME=home TMPDIR="$PWD/tmp/" MINBAR_CONF=home/.config/minbar/minbar.conf SBAR_RECORD="$PWD/home/bar.log"
-export PATH="$here/stubs:/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH="$here/stubs:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin"
 mkdir -p home tmp
 case $impl in
   shell) exec /bin/bash "${SHELL_MINBAR:-$repo/bin/minbar}" "$@" ;;

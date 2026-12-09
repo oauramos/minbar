@@ -1,0 +1,5 @@
+bin.name = "minbar"
+args = ["fontsize", "reset"]
+status.code = 0
+fs.sandbox = true
+fs.base = "fontsize-reset.in"

@@ -1,0 +1,2 @@
+workspaces 8        from settings
+every app opens where you are (minbar workspaces set <app> <workspace>)

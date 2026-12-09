@@ -1,0 +1,4 @@
+bin.name = "minbar"
+args = ["volume", "101"]
+status.code = 1
+fs.sandbox = true

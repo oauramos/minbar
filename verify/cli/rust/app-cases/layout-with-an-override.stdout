@@ -1,0 +1,6 @@
+variant    mini     overridden (settings: classic)
+font-size  13       from settings
+stats      on       from settings
+net        on       from settings
+wifi-name  off      from settings
+workspaces 5        from settings

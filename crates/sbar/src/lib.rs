@@ -67,7 +67,12 @@ pub fn default_bar_name() -> String {
 pub struct Bar {
     name: String,
     port: AtomicU32,
-    record: Option<Mutex<std::fs::File>>,
+    record: Option<Mutex<Record>>,
+}
+
+enum Record {
+    Path(std::path::PathBuf),
+    File(std::fs::File),
 }
 
 impl Default for Bar {
@@ -82,16 +87,11 @@ impl Bar {
     }
 
     pub fn named(name: &str) -> Self {
+        // Opened at the first command, so a client that sends nothing leaves
+        // no file behind.
         let record = std::env::var_os("SBAR_RECORD")
             .filter(|p| !p.is_empty())
-            .map(|p| {
-                let f = std::fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(&p)
-                    .unwrap_or_else(|e| panic!("SBAR_RECORD {}: {e}", p.to_string_lossy()));
-                Mutex::new(f)
-            });
+            .map(|p| Mutex::new(Record::Path(std::path::PathBuf::from(p))));
         Bar {
             name: name.to_string(),
             port: AtomicU32::new(0),
@@ -124,10 +124,20 @@ impl Bar {
     }
 
     fn record_line<S: AsRef<str>>(&self, args: &[S]) {
-        if let Some(f) = &self.record {
+        if let Some(rec) = &self.record {
             let v: Vec<&str> = args.iter().map(|a| a.as_ref()).collect();
-            let mut f = f.lock().unwrap();
-            let _ = writeln!(f, "{}", serde_json::to_string(&v).unwrap());
+            let mut rec = rec.lock().unwrap();
+            if let Record::Path(p) = &*rec {
+                let f = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(p)
+                    .unwrap_or_else(|e| panic!("SBAR_RECORD {}: {e}", p.display()));
+                *rec = Record::File(f);
+            }
+            if let Record::File(f) = &mut *rec {
+                let _ = writeln!(f, "{}", serde_json::to_string(&v).unwrap());
+            }
         }
     }
 
