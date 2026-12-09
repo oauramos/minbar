@@ -10,7 +10,6 @@
   rustc,
   zlib,
   sqlite,
-  gum,
   sketchybar,
 }:
 
@@ -54,18 +53,13 @@ stdenv.mkDerivation (finalAttrs: {
     sqlite
   ];
 
-  # The CLI puts gum and sketchybar on its PATH itself (baked), instead of a
+  # The CLI puts sketchybar on its PATH itself (baked), instead of a
   # wrapper script in front of every run: clawd's hooks run it on every
   # Claude Code event, and the libexec links must reach the real executable.
   makeFlags = [
     "PREFIX=${placeholder "out"}"
     "SI_TARBALL=${finalAttrs.simpleIcons}"
-    "EXTRA_PATH=${
-      lib.makeBinPath [
-        gum
-        sketchybar
-      ]
-    }"
+    "EXTRA_PATH=${lib.makeBinPath [ sketchybar ]}"
   ];
 
   meta = {

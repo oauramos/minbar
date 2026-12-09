@@ -1,10 +1,8 @@
 //! Paths, names and small helpers every part of the CLI shares (cli/common.sh).
 
 use std::ffi::OsStr;
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 use mb_conf::Settings;
@@ -142,7 +140,7 @@ pub fn stable_minbar() -> PathBuf {
 pub fn export_path() {
     let old = std::env::var("PATH").unwrap_or_default();
     // A package may bake the directories of the tools it depends on (Nix:
-    // gum, sketchybar), in place of a wrapper script in front of every run.
+    // sketchybar), in place of a wrapper script in front of every run.
     let extra = option_env!("MINBAR_PATH_BAKED")
         .filter(|p| !p.is_empty())
         .map(|p| format!("{p}:"))
@@ -153,12 +151,6 @@ pub fn export_path() {
     );
     // Before any thread starts: main calls this first.
     std::env::set_var("PATH", path);
-}
-
-static ASSUME_YES: AtomicBool = AtomicBool::new(false);
-
-pub fn assume_yes() {
-    ASSUME_YES.store(true, Ordering::Relaxed);
 }
 
 /// stdin + stderr, not stdout: menus run with stdout captured.
@@ -195,86 +187,6 @@ pub fn onoff(v: &str) -> &'static str {
         "on"
     } else {
         "off"
-    }
-}
-
-/// `confirm <question>`: yes with --yes, the default answer off a terminal.
-pub fn confirm(question: &str) -> bool {
-    if ASSUME_YES.load(Ordering::Relaxed) || !interactive() {
-        return true;
-    }
-    if has("gum") {
-        return Command::new("gum")
-            .args(["confirm", question])
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
-    }
-    eprint!("{question} [Y/n] ");
-    let _ = std::io::stderr().flush();
-    let mut answer = String::new();
-    if let Ok(mut tty) = std::fs::File::open("/dev/tty") {
-        let mut buf = [0u8; 1];
-        while tty.read(&mut buf).map(|n| n == 1).unwrap_or(false) && buf[0] != b'\n' {
-            answer.push(buf[0] as char);
-        }
-    }
-    !matches!(answer.trim(), "n" | "N" | "no" | "No")
-}
-
-/// `ask <prompt> [placeholder]`: esc makes gum exit 130 and the caller goes back.
-pub fn ask(prompt: &str, placeholder: &str) -> R<String> {
-    if !interactive() {
-        die!("missing value: {prompt} (not a terminal; pass it as an argument)");
-    }
-    if !has("gum") {
-        die!("the interactive menu needs gum (brew install gum)");
-    }
-    gum(
-        &[
-            "input",
-            "--header",
-            &format!("{prompt}  (esc: back)"),
-            "--placeholder",
-            placeholder,
-        ],
-        None,
-    )
-}
-
-/// gum with its UI on the terminal and its answer captured; Err when it
-/// exits non-zero (esc).
-pub fn gum(args: &[&str], input: Option<&str>) -> R<String> {
-    let mut cmd = Command::new("gum");
-    cmd.args(args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
-    cmd.stdin(if input.is_some() {
-        Stdio::piped()
-    } else {
-        Stdio::inherit()
-    });
-    let Ok(mut child) = cmd.spawn() else {
-        return Err(Exit(1));
-    };
-    if let Some(text) = input {
-        let mut stdin = child.stdin.take().unwrap();
-        let _ = stdin.write_all(text.as_bytes());
-    }
-    let out = child.wait_with_output().map_err(|_| Exit(1))?;
-    if !out.status.success() {
-        return Err(Exit(out.status.code().unwrap_or(1)));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout)
-        .trim_end_matches('\n')
-        .to_string())
-}
-
-pub fn heading(text: &str) {
-    if has("gum") {
-        let _ = Command::new("gum").args(["style", "--bold", text]).status();
-    } else {
-        println!("{text}");
     }
 }
 

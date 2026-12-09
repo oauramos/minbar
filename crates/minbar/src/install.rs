@@ -12,9 +12,10 @@ use mb_conf::Settings;
 use sha2::{Digest, Sha256};
 
 use crate::common::{
-    self, confirm, ctx, daemon_pid, die, has, note, ok, out, out_all, run, sketchybar_bin, which,
-    Exit, ALPHA, BUNDLE_ID, LABEL, MICCAM, R, VERSION, WORKSPACES,
+    self, ctx, daemon_pid, die, has, note, ok, out, out_all, run, sketchybar_bin, which, Exit,
+    ALPHA, BUNDLE_ID, LABEL, MICCAM, R, VERSION, WORKSPACES,
 };
+use crate::prompt::{self, confirm};
 
 // ---------------------------------------------------------------- MinBar.app
 //
@@ -923,7 +924,7 @@ pub fn do_setup(args: &[&str]) -> R {
     let (mut hooks, mut with_agents) = (true, true);
     for a in args {
         match *a {
-            "-y" | "--yes" => common::assume_yes(),
+            "-y" | "--yes" => prompt::assume_yes(),
             "--no-hooks" => hooks = false,
             "--no-agents" => with_agents = false,
             _ => die!("setup [--yes] [--no-hooks] [--no-agents]"),
@@ -988,7 +989,7 @@ pub fn do_setup(args: &[&str]) -> R {
 /// `minbar uninstall [--yes]`
 pub fn do_uninstall(args: &[&str]) -> R {
     if args.first() == Some(&"--yes") {
-        common::assume_yes();
+        prompt::assume_yes();
     }
     do_agents("remove")?;
     let _ = std::fs::remove_dir_all(&ctx().app);
