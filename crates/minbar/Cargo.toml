@@ -13,6 +13,7 @@ path = "src/main.rs"
 anyhow.workspace = true
 libc.workspace = true
 serde_json.workspace = true
+sha2 = "0.10"
 sbar.workspace = true
 mb-conf.workspace = true
 mb-sys.workspace = true
