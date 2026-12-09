@@ -1,0 +1,41 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "clawd-hook",
+  "run": [
+    "./run.sh",
+    "shell"
+  ],
+  "normalizers": {
+    "owner": "[0-9]+ [A-Z][a-z]{2}_[A-Z][a-z]{2}_+[0-9]+_[0-9:]+_[0-9]{4}_?"
+  },
+  "timeout_secs": 20,
+  "fresh": [
+    "home"
+  ],
+  "recorded": [
+    "start",
+    "start-after-compaction-keeps-the-agents",
+    "start-drops-the-agents",
+    "working",
+    "idle",
+    "waiting",
+    "error",
+    "permission-prompt-waits",
+    "elicitation-dialog-waits",
+    "idle-prompt-when-idle-does-nothing",
+    "idle-prompt-when-working",
+    "other-notification-does-nothing",
+    "agent-start",
+    "agent-start-unsafe-id",
+    "agent-stop-the-last-agent",
+    "agent-stop-one-of-two",
+    "end",
+    "unknown-state",
+    "no-state",
+    "no-session-id",
+    "unsafe-session-id",
+    "session-id-with-a-slash",
+    "not-json",
+    "registry-entry-of-a-pid-that-is-not-claude"
+  ]
+}

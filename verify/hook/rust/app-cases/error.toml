@@ -1,0 +1,5 @@
+bin.name = "clawd-hook"
+args = ["error"]
+status.code = 0
+fs.sandbox = true
+fs.base = "error.in"

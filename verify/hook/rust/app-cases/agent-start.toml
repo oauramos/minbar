@@ -1,0 +1,5 @@
+bin.name = "clawd-hook"
+args = ["agent-start"]
+status.code = 0
+fs.sandbox = true
+fs.base = "agent-start.in"

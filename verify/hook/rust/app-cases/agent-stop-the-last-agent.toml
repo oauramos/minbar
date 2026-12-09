@@ -1,0 +1,5 @@
+bin.name = "clawd-hook"
+args = ["agent-stop"]
+status.code = 0
+fs.sandbox = true
+fs.base = "agent-stop-the-last-agent.in"

@@ -1,0 +1,4 @@
+bin.name = "clawd-hook"
+args = []
+status.code = 0
+fs.sandbox = true
