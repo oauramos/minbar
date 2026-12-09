@@ -1,0 +1,9 @@
+[package]
+name = "sbar"
+description = "SketchyBar's Mach IPC: send commands to the bar, receive its events as a mach_helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json.workspace = true

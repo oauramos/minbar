@@ -1,0 +1,9 @@
+[package]
+name = "mb-conf"
+description = "MinBar's settings (bar/config.sh), theme (bar/theme.sh) and paths"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc.workspace = true

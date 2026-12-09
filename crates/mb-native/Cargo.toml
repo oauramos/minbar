@@ -1,0 +1,9 @@
+[package]
+name = "mb-native"
+description = "MinBar's native helpers: menus (Accessibility), mic-cam, menubar-alpha"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc.workspace = true

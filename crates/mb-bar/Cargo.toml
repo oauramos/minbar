@@ -1,0 +1,16 @@
+[package]
+name = "mb-bar"
+description = "MinBar's rc and the daemon that replaces its plugin scripts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+libc.workspace = true
+serde_json.workspace = true
+sbar.workspace = true
+mb-conf.workspace = true
+mb-sys.workspace = true
+mb-native.workspace = true
+mb-clawd.workspace = true

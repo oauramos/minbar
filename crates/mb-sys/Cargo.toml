@@ -1,0 +1,9 @@
+[package]
+name = "mb-sys"
+description = "System state for MinBar, read in-process"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc.workspace = true

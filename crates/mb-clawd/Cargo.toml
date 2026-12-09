@@ -1,0 +1,12 @@
+[package]
+name = "mb-clawd"
+description = "clawd: one pixel Claude Code mascot per session, for MinBar"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+
+[dependencies]
+libc.workspace = true
+serde_json.workspace = true
+sbar.workspace = true
+mb-conf.workspace = true
