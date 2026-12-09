@@ -50,6 +50,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mb-bench"
+version = "0.2.2"
+dependencies = [
+ "libc",
+ "sbar",
+ "serde_json",
+]
+
+[[package]]
 name = "mb-clawd"
 version = "0.2.2"
 dependencies = [
