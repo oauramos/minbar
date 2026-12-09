@@ -227,7 +227,7 @@ in
       type = types.lines;
       default = "";
       example = "CLAWD_COLOR_WORK=ef7139";
-      description = "Extra minbar.conf lines (CLAWD_* and the rest of bar/config.sh).";
+      description = "Extra minbar.conf lines (CLAWD_* and the rest; every key: the file `minbar setup` writes).";
     };
   };
 
@@ -246,21 +246,10 @@ in
         "--config"
         "${root}/bar/minbarrc"
       ];
-      minbar-mic-cam = agent "${label}.mic-cam" "mic-cam" [
-        "${libexec}/mic-cam"
-        "--watch"
-        "${cfg.sketchybarPackage}/bin/sketchybar"
-        "--trigger"
-        "mic_cam_change"
-      ];
     }
-    // lib.optionalAttrs cfg.workspaces.enable {
-      minbar-workspaces = agent "${label}.workspaces" "workspaces" [
-        "/bin/bash"
-        "${root}/bar/plugins/workspaces.sh"
-        "watch"
-      ];
-    }
+    # The bar's daemon (a child of MinBar.app, started by its rc) watches the
+    # microphone and camera and moves pinned apps' windows itself: no mic-cam
+    # or workspaces agent.
     // lib.optionalAttrs cfg.hideNativeMenuBar {
       minbar-menubar-alpha = agent "${label}.menubar-alpha" "menubar-alpha" [
         "${libexec}/menubar-alpha"

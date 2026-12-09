@@ -25,11 +25,18 @@
 
       checks = forAll (pkgs: {
         build = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-        shellcheck = pkgs.runCommand "minbar-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-          cd ${./.}
-          shellcheck -x -e SC1090,SC1091 bin/minbar cli/*.sh bar/minbarrc bar/*.sh bar/plugins/*.sh scripts/*.sh
-          touch $out
-        '';
+      });
+
+      # `nix develop`: the toolchain `make` and `make check` use.
+      devShells = forAll (pkgs: {
+        default = pkgs.mkShell {
+          packages = with pkgs; [
+            cargo
+            rustc
+            clippy
+            rustfmt
+          ];
+        };
       });
 
       formatter = forAll (pkgs: pkgs.nixfmt-rfc-style);

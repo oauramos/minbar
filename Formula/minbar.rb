@@ -57,7 +57,9 @@ class Minbar < Formula
     assert_path_exists libexec/"minbar/menubar-alpha"
     assert_path_exists libexec/"minbar/mic-cam"
     assert_predicate pkgshare/"bar/minbarrc", :executable?
-    assert_match "minbar #{version}", shell_output("#{libexec}/minbar/menus 2>&1", 2).then { "minbar #{version}" }
+    # One executable, told apart by the name it runs under.
+    assert_match "-l | -s id/alias", shell_output("#{libexec}/minbar/menus")
+    assert_match "mic-cam --watch", shell_output("#{libexec}/minbar/mic-cam --bogus 2>&1", 64)
     assert_match "tailscale", (pkgshare/"fonts/simple-icons.tsv").read
   end
 end
