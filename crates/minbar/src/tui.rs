@@ -1,11 +1,11 @@
 //! The running bar (cli/tui.sh): status, doctor, the toggles its own clicks
 //! drive, runtime layout overrides, the clawd cap, the native menu bar, a live
-//! preview of a checkout, and the gum menu over all of it. Every menu item is
+//! preview of a checkout, and the interactive menu over all of it. Every menu item is
 //! also a verb, so it scripts and tests; the menu runs each one as a child
 //! `minbar <verb>`, as the shell ran each in a subshell: a failing action ends
 //! only itself.
 
-use std::io::Write;
+use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
@@ -13,12 +13,13 @@ use std::time::{Duration, SystemTime};
 use mb_conf::Settings;
 
 use crate::common::{
-    ctx, daemon_pid, die, gum, has, heading, interactive, need_bar, note, ok, onoff, out, run, sb,
-    sb_query, Exit, ALPHA, LABEL, R, VERSION,
+    ctx, daemon_pid, die, has, interactive, need_bar, note, ok, onoff, out, run, sb, sb_query,
+    Exit, ALPHA, LABEL, R, VERSION,
 };
 use crate::install::{
     self, agent_plist, app_current, app_signature, fonts_missing, has_identity, hooks_installed,
 };
+use crate::prompt::{self, heading, Choose};
 use crate::workspaces;
 
 // ---------------------------------------------------------------- the daemon
@@ -383,7 +384,7 @@ fn menu_clawd() -> R {
     } else {
         now
     };
-    let Ok(n) = crate::common::ask(
+    let Ok(n) = prompt::ask(
         &format!("clawds shown before +K — now: {now}. A number, or reset"),
         "10",
     ) else {
@@ -835,11 +836,7 @@ pub fn do_inspect(item: &str) -> R {
             })
             .unwrap_or_default();
         items.sort();
-        let list: String = items.iter().map(|i| format!("{i}\n")).collect();
-        match gum(
-            &["filter", "--header", "inspect which item?  (esc: back)"],
-            Some(&list),
-        ) {
+        match prompt::filter("inspect which item?  (esc: back)", &items, None) {
             Ok(i) => item = i,
             Err(_) => return Ok(()),
         }
@@ -850,8 +847,9 @@ pub fn do_inspect(item: &str) -> R {
     } else {
         text
     };
-    if interactive() && has("gum") {
-        pager(pretty.as_bytes());
+    // SAFETY: isatty on stdout.
+    if interactive() && unsafe { libc::isatty(1) } == 1 {
+        prompt::pager(&pretty);
     } else {
         print!("{pretty}");
     }
@@ -946,27 +944,17 @@ pub fn action_quiet(args: &[&str]) {
         .status();
 }
 
-fn pager(bytes: &[u8]) {
-    if let Ok(mut child) = Command::new("gum")
-        .arg("pager")
-        .stdin(Stdio::piped())
-        .spawn()
-    {
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(bytes);
-        }
-        let _ = child.wait();
-    }
-}
-
-/// `minbar <verb> 2>&1 | gum pager`.
+/// `minbar <verb> 2>&1`, paged: both streams in the order the verb wrote
+/// them, read to its end first.
 fn paged(verb: &str) {
-    let Ok((reader, writer)) = std::io::pipe() else {
+    let Ok((mut reader, writer)) = std::io::pipe() else {
         return;
     };
     let Ok(writer2) = writer.try_clone() else {
         return;
     };
+    // The command, and with it the parent's copies of the pipe's write end,
+    // goes at the end of the statement: the read below ends with the child.
     let child = Command::new(self_exe())
         .arg(verb)
         .stdin(Stdio::null())
@@ -974,29 +962,30 @@ fn paged(verb: &str) {
         .stderr(writer2)
         .spawn();
     let Ok(mut child) = child else { return };
-    let _ = Command::new("gum").arg("pager").stdin(reader).status();
+    let mut bytes = Vec::new();
+    let _ = reader.read_to_end(&mut bytes);
     let _ = child.wait();
+    prompt::pager(&String::from_utf8_lossy(&bytes));
 }
 
 fn menu_controls() -> R {
     loop {
-        let mut list = String::new();
-        list += &format!("{:<26} {}\n", "Caffeine (keep awake)", state_of("caffeine"));
-        list += &format!("{:<26} {}\n", "Wi-Fi radio", state_of("wifi"));
-        list += &format!("{:<26} {}\n", "Bluetooth", state_of("bluetooth"));
+        let mut list = vec![
+            format!("{:<26} {}", "Caffeine (keep awake)", state_of("caffeine")),
+            format!("{:<26} {}", "Wi-Fi radio", state_of("wifi")),
+            format!("{:<26} {}", "Bluetooth", state_of("bluetooth")),
+        ];
         if has("tailscale") {
-            list += &format!("{:<26} {}\n", "Tailscale", state_of("tailscale"));
+            list.push(format!("{:<26} {}", "Tailscale", state_of("tailscale")));
         }
-        list += &format!("{:<26} {}\n", "Sound: mute / unmute", state_of("volume"));
-        list += "Sound: set volume…\n";
-        let Ok(choice) = gum(
-            &[
-                "choose",
-                "--header",
-                "controls — enter toggles  (esc: back)",
-            ],
-            Some(&list),
-        ) else {
+        list.push(format!(
+            "{:<26} {}",
+            "Sound: mute / unmute",
+            state_of("volume")
+        ));
+        list.push("Sound: set volume…".into());
+        let header = "controls — enter toggles  (esc: back)";
+        let Ok(choice) = prompt::choose(header, &list, Choose::default()) else {
             return Ok(());
         };
         if choice.starts_with("Caffeine") {
@@ -1010,7 +999,7 @@ fn menu_controls() -> R {
         } else if choice.starts_with("Sound: mute") {
             action(&["toggle", "mute"]);
         } else if choice.starts_with("Sound: set") {
-            if let Ok(n) = crate::common::ask("volume 0-100", "40") {
+            if let Ok(n) = prompt::ask("volume 0-100", "40") {
                 action(&["volume", &n]);
             }
         }
@@ -1025,19 +1014,12 @@ fn menu_font_size() -> R {
             "font size — now {cur}, settings {}  (esc: back)",
             base_val("MINBAR_FONT_SIZE")
         );
-        let list: String = (10..=16).map(|n| format!("{n}\n")).collect();
-        let Ok(n) = gum(
-            &[
-                "choose",
-                "--height",
-                "9",
-                "--selected",
-                &cur,
-                "--header",
-                &header,
-            ],
-            Some(&list),
-        ) else {
+        let list: Vec<String> = (10..=16).map(|n| n.to_string()).collect();
+        let opts = Choose {
+            height: Some(9),
+            selected: Some(&cur),
+        };
+        let Ok(n) = prompt::choose(&header, &list, opts) else {
             return Ok(());
         };
         action_quiet(&["font-size", &n]);
@@ -1046,14 +1028,14 @@ fn menu_font_size() -> R {
 
 fn menu_layout() -> R {
     loop {
-        let mut list: String = layout_show()
+        let layout = layout_show();
+        let mut list: Vec<&str> = layout
             .lines()
             .filter(|l| !l.starts_with("workspaces"))
-            .map(|l| format!("{l}\n"))
             .collect();
-        list += "reset to the settings\n";
+        list.push("reset to the settings");
         let header = "layout — enter changes it and reloads; runtime only, minbar.conf stays the default  (esc: back)";
-        let Ok(choice) = gum(&["choose", "--header", header], Some(&list)) else {
+        let Ok(choice) = prompt::choose(header, &list, Choose::default()) else {
             return Ok(());
         };
         if choice.starts_with("variant") {
@@ -1073,9 +1055,6 @@ fn menu_layout() -> R {
 }
 
 pub fn menu() -> R {
-    if !has("gum") {
-        die!("the interactive menu needs gum (brew install gum); `minbar help` lists the verbs");
-    }
     loop {
         let live = preview_live();
         let header = if daemon_pid().is_some() {
@@ -1118,9 +1097,7 @@ pub fn menu() -> R {
         }
         items.extend([preview_item, "Inspect an item", "Permissions", "Quit"]);
         let h = format!("{header}   (enter: pick, esc: quit)");
-        let mut args = vec!["choose", "--header", &h];
-        args.extend(items.iter().copied());
-        let Ok(choice) = gum(&args, None) else {
+        let Ok(choice) = prompt::choose(&h, &items, Choose::default()) else {
             return Ok(());
         };
         match choice.as_str() {
@@ -1149,7 +1126,7 @@ pub fn menu() -> R {
             "macOS menu bar: hide it again" => action(&["native-bar", "hide"]),
             c if c.starts_with("Preview a checkout") => {
                 let cwd = std::env::current_dir().unwrap_or_default();
-                if let Ok(d) = crate::common::ask("checkout to preview", &cwd.to_string_lossy()) {
+                if let Ok(d) = prompt::ask("checkout to preview", &cwd.to_string_lossy()) {
                     action(&["preview", "on", &d]);
                 }
             }

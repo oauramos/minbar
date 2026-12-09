@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use mb_bar::workspaces as ws;
 use mb_conf::Settings;
 
-use crate::common::{ctx, daemon_pid, die, gum, has, note, out, sb, R};
+use crate::common::{ctx, daemon_pid, die, has, note, out, sb, R};
+use crate::prompt::{self, Choose};
 use crate::tui::{action_quiet, ovr_val, rewrite_ovr, Doctor};
 
 // ---------------------------------------------------------------- how many pills
@@ -236,22 +237,16 @@ pub fn doctor_workspaces(d: &mut Doctor, s: &Settings, daemon_running: bool) {
 
 /// A workspace or `dynamic`.
 fn menu_workspace_pick(header: &str, current: &str) -> R<String> {
-    let mut list = String::from("dynamic\n");
-    for i in 1..=ws_count() {
-        list += &format!("{i}\n");
-    }
+    let mut list = vec!["dynamic".to_string()];
+    list.extend((1..=ws_count()).map(|i| i.to_string()));
     let header = format!("{header} — dynamic: where you are  (esc: back)");
-    gum(
-        &[
-            "choose",
-            "--height",
-            "14",
-            "--selected",
-            current,
-            "--header",
-            &header,
-        ],
-        Some(&list),
+    prompt::choose(
+        &header,
+        &list,
+        Choose {
+            height: Some(14),
+            selected: Some(current),
+        },
     )
 }
 
@@ -261,32 +256,30 @@ pub fn menu_workspaces() -> R {
         return Ok(());
     }
     loop {
-        let mut list = format!("{:<22} {}\n", "Workspaces on the bar", ws_count());
+        let mut list = vec![format!("{:<22} {}", "Workspaces on the bar", ws_count())];
         for (name, wsp, _) in ws::apps() {
-            list += &format!("{:<22} {wsp}\n", format!("App: {name}"));
+            list.push(format!("{:<22} {wsp}", format!("App: {name}")));
         }
-        list += "Pin another app…\nBack to the settings\n";
+        list.push("Pin another app…".into());
+        list.push("Back to the settings".into());
         let header = "workspaces — the pills, and where each app opens  (esc: back)";
-        let Ok(choice) = gum(
-            &["choose", "--height", "20", "--header", header],
-            Some(&list),
-        ) else {
+        let opts = Choose {
+            height: Some(20),
+            ..Choose::default()
+        };
+        let Ok(choice) = prompt::choose(header, &list, opts) else {
             return Ok(());
         };
         if choice.starts_with("Workspaces on the bar") {
-            let nums: String = (1..=10).map(|n| format!("{n}\n")).collect();
+            let nums: Vec<String> = (1..=10).map(|n| n.to_string()).collect();
             let cur = ws_count().to_string();
-            let picked = gum(
-                &[
-                    "choose",
-                    "--height",
-                    "12",
-                    "--selected",
-                    &cur,
-                    "--header",
-                    "workspaces on the bar  (esc: back)",
-                ],
-                Some(&nums),
+            let picked = prompt::choose(
+                "workspaces on the bar  (esc: back)",
+                &nums,
+                Choose {
+                    height: Some(12),
+                    selected: Some(&cur),
+                },
             );
             if let Ok(n) = picked {
                 action_quiet(&["workspaces", "count", &n]);
@@ -304,17 +297,7 @@ pub fn menu_workspaces() -> R {
             let mut names: Vec<&str> = names.lines().collect();
             names.sort_by_key(|n| n.to_lowercase());
             names.dedup_by_key(|n| n.to_lowercase());
-            let list: String = names.iter().map(|n| format!("{n}\n")).collect();
-            let Ok(name) = gum(
-                &[
-                    "filter",
-                    "--height",
-                    "16",
-                    "--header",
-                    "which app?  (esc: back)",
-                ],
-                Some(&list),
-            ) else {
+            let Ok(name) = prompt::filter("which app?  (esc: back)", &names, Some(16)) else {
                 continue;
             };
             if let Ok(n) = menu_workspace_pick(&format!("{name} opens on"), "1") {

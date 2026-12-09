@@ -22,7 +22,7 @@ PREFIX    ?= /usr/local
 # but runs through opt/. Only `install` bakes it; a plain build finds its
 # files next to itself.
 RUNTIME_PREFIX ?= $(PREFIX)
-# Extra PATH directories the CLI puts before the user's (Nix: gum, sketchybar).
+# Extra PATH directories the CLI puts before the user's (Nix: sketchybar).
 EXTRA_PATH ?=
 BUILD     := build
 RELEASE   := target/release

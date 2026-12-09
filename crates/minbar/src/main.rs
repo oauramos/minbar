@@ -9,6 +9,7 @@
 
 mod common;
 mod install;
+mod prompt;
 mod tui;
 mod workspaces;
 
@@ -28,7 +29,7 @@ Install
   minbar agents [install|remove]      the launchd agents
 
 The running bar
-  minbar                              interactive menu (gum)
+  minbar                              interactive menu
   minbar status | doctor
   minbar reload | restart | hide | show
   minbar toggle <caffeine|wifi|bluetooth|tailscale|mute>

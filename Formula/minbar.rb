@@ -19,7 +19,6 @@ class Minbar < Formula
 
   depends_on "rust" => :build
   depends_on "felixkratz/formulae/sketchybar"
-  depends_on "gum"
   # The mic/camera watcher reads CoreAudio's per-process objects, new in macOS 14.2.
   depends_on macos: :sonoma
 
