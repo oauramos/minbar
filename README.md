@@ -207,7 +207,7 @@ brew uninstall minbar
 ## Build from source
 
 ```sh
-nix develop          # or any Rust toolchain (1.80+) with Apple's clang
+nix develop          # or any Rust toolchain (1.82+) with Apple's clang
 make                 # target/release/{minbar,minbarrc,minbar-clawd-hook}, the Simple Icons font into fonts/
 target/release/minbar help
 make check           # cargo fmt --check, clippy -D warnings, the tests

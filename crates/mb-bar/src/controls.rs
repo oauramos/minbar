@@ -129,7 +129,7 @@ impl Control {
             // The wired link: hidden without a wired port; lit while one has
             // an IPv4 address.
             Control::Connection => {
-                let wired = mb_sys::net::wired_interfaces();
+                let wired = wired_ifaces();
                 if wired.is_empty() {
                     b.set(n, props!["drawing=off"]);
                 } else if wired.iter().any(|i| mb_sys::net::ipv4_address(i).is_some()) {
@@ -206,13 +206,43 @@ impl Control {
     }
 }
 
+/// The hardware ports change when an adapter is plugged in, and listing them
+/// through SystemConfiguration costs a few milliseconds: at the wired link's
+/// 5 s poll that was most of what the daemon spent. They are listed again
+/// after 30 s, so a new USB adapter shows within that.
+const PORTS_TTL: Duration = Duration::from_secs(30);
+
+struct Ports {
+    at: std::time::Instant,
+    wifi: Option<String>,
+    wired: Vec<String>,
+}
+
+static PORTS: std::sync::Mutex<Option<Ports>> = std::sync::Mutex::new(None);
+
+fn ports<R>(f: impl FnOnce(&Ports) -> R) -> R {
+    let mut p = PORTS.lock().unwrap();
+    if p.as_ref().is_none_or(|p| p.at.elapsed() > PORTS_TTL) {
+        *p = Some(Ports {
+            at: std::time::Instant::now(),
+            wifi: mb_sys::net::wifi_interface(),
+            wired: mb_sys::net::wired_interfaces(),
+        });
+    }
+    f(p.as_ref().unwrap())
+}
+
 fn wifi_iface() -> Option<String> {
-    mb_sys::net::wifi_interface()
+    ports(|p| p.wifi.clone())
+}
+
+fn wired_ifaces() -> Vec<String> {
+    ports(|p| p.wired.clone())
 }
 
 /// The enabled state and name of every network service on a wired port.
 fn wired_services() -> Vec<(bool, String)> {
-    let wired = mb_sys::net::wired_interfaces();
+    let wired = wired_ifaces();
     mb_sys::net::network_services()
         .into_iter()
         .filter(|s| !s.device.is_empty() && wired.contains(&s.device))
