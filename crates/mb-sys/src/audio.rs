@@ -1,15 +1,18 @@
 //! Output volume and mute (volume.sh: `osascript … get volume settings`),
-//! from CoreAudio: the default output device's virtual main volume (the
-//! property SketchyBar's own volume_change event reads) and its mute flag.
+//! from CoreAudio: the default output device's virtual main volume (what
+//! osascript reports) and its mute flag. SketchyBar's volume_change reads
+//! the per-channel scalar instead and zeroes it when muted: watch.rs does
+//! that, with [`property`] and the constants here.
 //! osascript cost about 60 ms a call and ran twice per render.
 
 use std::ffi::c_void;
 
+/// AudioObjectPropertyAddress.
 #[repr(C)]
-struct PropertyAddress {
-    selector: u32,
-    scope: u32,
-    element: u32,
+pub(crate) struct PropertyAddress {
+    pub(crate) selector: u32,
+    pub(crate) scope: u32,
+    pub(crate) element: u32,
 }
 
 #[link(name = "CoreAudio", kind = "framework")]
@@ -36,20 +39,35 @@ const fn fourcc(s: &[u8; 4]) -> u32 {
     u32::from_be_bytes(*s)
 }
 
-const SYSTEM_OBJECT: u32 = 1;
-const DEFAULT_OUTPUT: u32 = fourcc(b"dOut");
-const SCOPE_GLOBAL: u32 = fourcc(b"glob");
-const SCOPE_OUTPUT: u32 = fourcc(b"outp");
-const ELEMENT_MAIN: u32 = 0;
+/// kAudioObjectSystemObject
+pub(crate) const SYSTEM_OBJECT: u32 = 1;
+/// kAudioHardwarePropertyDefaultOutputDevice
+pub(crate) const DEFAULT_OUTPUT: u32 = fourcc(b"dOut");
+pub(crate) const SCOPE_GLOBAL: u32 = fourcc(b"glob");
+pub(crate) const SCOPE_OUTPUT: u32 = fourcc(b"outp");
+pub(crate) const ELEMENT_MAIN: u32 = 0;
 /// kAudioHardwareServiceDeviceProperty_VirtualMainVolume
 const VIRTUAL_MAIN_VOLUME: u32 = fourcc(b"vmvc");
-const MUTE: u32 = fourcc(b"mute");
+/// kAudioDevicePropertyVolumeScalar, per element (channel).
+pub(crate) const VOLUME_SCALAR: u32 = fourcc(b"volm");
+pub(crate) const MUTE: u32 = fourcc(b"mute");
 
 fn get<T: Copy + Default>(id: u32, selector: u32, scope: u32) -> Option<T> {
+    property(id, selector, scope, ELEMENT_MAIN)
+}
+
+/// One property of one element (0 main, 1 the first channel…), None when the
+/// object has no such property or its size is not a `T`'s.
+pub(crate) fn property<T: Copy + Default>(
+    id: u32,
+    selector: u32,
+    scope: u32,
+    element: u32,
+) -> Option<T> {
     let addr = PropertyAddress {
         selector,
         scope,
-        element: ELEMENT_MAIN,
+        element,
     };
     let mut v = T::default();
     let mut size = std::mem::size_of::<T>() as u32;
@@ -88,7 +106,8 @@ fn set<T: Copy>(id: u32, selector: u32, scope: u32, v: T) -> bool {
     st == 0
 }
 
-fn default_output() -> Option<u32> {
+/// The default output device, None when there is none.
+pub(crate) fn default_output() -> Option<u32> {
     get::<u32>(SYSTEM_OBJECT, DEFAULT_OUTPUT, SCOPE_GLOBAL).filter(|&d| d != 0)
 }
 

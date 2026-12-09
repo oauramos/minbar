@@ -1,0 +1,26 @@
+[package]
+name = "mb-render"
+description = "MinBar's native bar: SketchyBar's item model and layout, drawn with AppKit and Core Animation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "minbar-bar"
+path = "src/main.rs"
+
+[dependencies]
+libc.workspace = true
+serde_json.workspace = true
+core-foundation-sys.workspace = true
+sbar.workspace = true
+mb-sys.workspace = true
+mb-conf.workspace = true
+objc2.workspace = true
+block2 = "0.6"
+dispatch2 = "0.3"
+regex-lite = "0.1"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSNotification", "NSObject", "NSGeometry", "NSArray", "NSValue", "NSDate", "NSRunLoop", "NSThread"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "CATransaction", "objc2-core-foundation"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow", "NSPanel", "NSView", "NSEvent", "NSScreen", "NSTrackingArea", "NSGraphics", "NSColor", "NSColorSpace", "NSRunningApplication", "objc2-core-foundation", "objc2-quartz-core"] }

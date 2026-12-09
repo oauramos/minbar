@@ -215,6 +215,29 @@ impl Bar {
     }
 }
 
+/// The send right registered under a bootstrap name (an item's
+/// `mach_helper`), if anyone holds it.
+pub fn lookup_port(name: &str) -> Option<u32> {
+    lookup(name)
+}
+
+/// Send an event to a helper's port as the bar does: `key\0value\0…\0`.
+pub fn send_vars(port: u32, vars: &[(String, String)]) -> Result<()> {
+    let mut payload = Vec::new();
+    for (k, v) in vars {
+        payload.extend_from_slice(k.as_bytes());
+        payload.push(0);
+        payload.extend_from_slice(v.as_bytes());
+        payload.push(0);
+    }
+    payload.push(0);
+    let kr = send_raw(port, &payload, MACH_PORT_NULL);
+    if kr != MACH_MSG_SUCCESS {
+        return Err(Error::Mach("mach_msg send", kr));
+    }
+    Ok(())
+}
+
 fn trim_nul(b: &[u8]) -> &[u8] {
     let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
     &b[..end]

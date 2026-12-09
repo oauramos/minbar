@@ -1,9 +1,12 @@
 //! The battery (battery.sh and the rc's laptop check: `pmset -g batt`), from
 //! IOKit's power-source API, which is what pmset prints.
 
+use std::ffi::c_void;
+
 use core_foundation_sys::array::CFArrayRef;
 use core_foundation_sys::base::CFTypeRef;
 use core_foundation_sys::dictionary::CFDictionaryRef;
+use core_foundation_sys::runloop::CFRunLoopSourceRef;
 use core_foundation_sys::string::CFStringRef;
 
 use crate::cf::{self, Owned};
@@ -14,6 +17,23 @@ extern "C" {
     fn IOPSCopyPowerSourcesList(blob: CFTypeRef) -> CFArrayRef;
     fn IOPSGetPowerSourceDescription(blob: CFTypeRef, ps: CFTypeRef) -> CFDictionaryRef;
     fn IOPSGetProvidingPowerSourceType(blob: CFTypeRef) -> CFStringRef;
+    /// A run loop source that calls `callback` on any power-source change
+    /// (Create rule).
+    pub(crate) fn IOPSNotificationCreateRunLoopSource(
+        callback: unsafe extern "C" fn(context: *mut c_void),
+        context: *mut c_void,
+    ) -> CFRunLoopSourceRef;
+}
+
+/// IOPSGetProvidingPowerSourceType: "AC Power", "Battery Power" or "UPS
+/// Power" (kIOPM…PowerKey), None when IOKit gives no answer.
+pub(crate) fn providing_source() -> Option<String> {
+    // SAFETY: Copy rule, owned by `blob`; the type is Get rule, valid while
+    // `blob` lives, and copied out before it is released.
+    unsafe {
+        let blob = Owned::new(IOPSCopyPowerSourcesInfo())?;
+        cf::string(IOPSGetProvidingPowerSourceType(blob.get()) as CFTypeRef)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
