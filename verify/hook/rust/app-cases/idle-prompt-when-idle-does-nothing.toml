@@ -1,0 +1,5 @@
+bin.name = "clawd-hook"
+args = ["notification"]
+status.code = 0
+fs.sandbox = true
+fs.base = "idle-prompt-when-idle-does-nothing.in"

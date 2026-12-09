@@ -1,0 +1,24 @@
+{"name": "start", "args": ["start"], "stdin": "{\"session_id\": \"s1\", \"source\": \"startup\"}", "env": {}, "files": {}}
+{"name": "start after compaction keeps the agents", "args": ["start"], "stdin": "{\"session_id\": \"s1\", \"source\": \"compact\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working", "home/.cache/sketchybar-clawd/agents/s1/a1": ""}}
+{"name": "start drops the agents", "args": ["start"], "stdin": "{\"session_id\": \"s1\", \"source\": \"resume\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working", "home/.cache/sketchybar-clawd/agents/s1/a1": ""}}
+{"name": "working", "args": ["working"], "stdin": "{\"session_id\": \"s1\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "idle"}}
+{"name": "idle", "args": ["idle"], "stdin": "{\"session_id\": \"s1\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working"}}
+{"name": "waiting", "args": ["waiting"], "stdin": "{\"session_id\": \"s1\"}", "env": {}, "files": {}}
+{"name": "error", "args": ["error"], "stdin": "{\"session_id\": \"s1\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working"}}
+{"name": "permission prompt waits", "args": ["notification"], "stdin": "{\"session_id\": \"s1\", \"type\": \"permission_prompt\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working"}}
+{"name": "elicitation dialog waits", "args": ["notification"], "stdin": "{\"session_id\": \"s1\", \"type\": \"elicitation_dialog\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working"}}
+{"name": "idle prompt when idle does nothing", "args": ["notification"], "stdin": "{\"session_id\": \"s1\", \"type\": \"idle_prompt\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "idle"}}
+{"name": "idle prompt when working", "args": ["notification"], "stdin": "{\"session_id\": \"s1\", \"type\": \"idle_prompt\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working"}}
+{"name": "other notification does nothing", "args": ["notification"], "stdin": "{\"session_id\": \"s1\", \"type\": \"auth_success\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working"}}
+{"name": "agent-start", "args": ["agent-start"], "stdin": "{\"session_id\": \"s1\", \"agent_id\": \"a1\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working"}}
+{"name": "agent-start unsafe id", "args": ["agent-start"], "stdin": "{\"session_id\": \"s1\", \"agent_id\": \"../a1\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working"}}
+{"name": "agent-stop the last agent", "args": ["agent-stop"], "stdin": "{\"session_id\": \"s1\", \"agent_id\": \"a1\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working", "home/.cache/sketchybar-clawd/agents/s1/a1": ""}}
+{"name": "agent-stop one of two", "args": ["agent-stop"], "stdin": "{\"session_id\": \"s1\", \"agent_id\": \"a1\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "working", "home/.cache/sketchybar-clawd/agents/s1/a1": "", "home/.cache/sketchybar-clawd/agents/s1/a2": ""}}
+{"name": "end", "args": ["end"], "stdin": "{\"session_id\": \"s1\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "idle", "home/.cache/sketchybar-clawd/owners/s1": "1 x", "home/.cache/sketchybar-clawd/agents/s1/a1": ""}}
+{"name": "unknown state", "args": ["frob"], "stdin": "{\"session_id\": \"s1\"}", "env": {}, "files": {"home/.cache/sketchybar-clawd/sessions/s1": "idle"}}
+{"name": "no state", "args": [], "stdin": "{\"session_id\": \"s1\"}", "env": {}, "files": {}}
+{"name": "no session id", "args": ["working"], "stdin": "{\"cwd\": \"/tmp\"}", "env": {}, "files": {}}
+{"name": "unsafe session id", "args": ["working"], "stdin": "{\"session_id\": \"..\"}", "env": {}, "files": {}}
+{"name": "session id with a slash", "args": ["working"], "stdin": "{\"session_id\": \"a/b\"}", "env": {}, "files": {}}
+{"name": "not json", "args": ["working"], "stdin": "not json at all", "env": {}, "files": {}}
+{"name": "registry entry of a pid that is not claude", "args": ["working"], "stdin": "{\"session_id\": \"s2\"}", "env": {}, "files": {"home/.claude/sessions/1.json": "{\"sessionId\": \"s2\"}"}}

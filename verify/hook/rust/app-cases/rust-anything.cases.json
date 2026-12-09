@@ -1,0 +1,101 @@
+{
+  "schema": "rust-anything-cases/1",
+  "cases": {
+    "agent-start": {
+      "digest": "c70c9fb7944e47e8a7ba9c38ade74e106e67f39a0d1eb2ba83a662322b91a366",
+      "wild": []
+    },
+    "agent-start-unsafe-id": {
+      "digest": "2bd492674140d2f1b0e1df793357addbf76e9374b31175ab3da6be565d353b0d",
+      "wild": []
+    },
+    "agent-stop-one-of-two": {
+      "digest": "b644f83c04653eaf3534fa6a8bb297a9ccc7cd8b496d13af67c06cb2444e1f92",
+      "wild": []
+    },
+    "agent-stop-the-last-agent": {
+      "digest": "5e4b4cee6c1985982a8c12ff0d884d71f9a10a71346412b14954ac6b270564f9",
+      "wild": []
+    },
+    "elicitation-dialog-waits": {
+      "digest": "38f74e6d5c5df8091c73da8b3e3e0f1bb46bc2dae9b499ca5715fce562e7c2c8",
+      "wild": []
+    },
+    "end": {
+      "digest": "ece2038b975093c937b319fccb4337c6b9a61b57ce152f7153457de8faafd02d",
+      "wild": []
+    },
+    "error": {
+      "digest": "be0ad30353cde98b2067342e6af754d54dedd7c78a353c114f65f02e21b7fbaf",
+      "wild": []
+    },
+    "idle": {
+      "digest": "91a7080405bf1f9bd51e552f5ca9480f608fed23e102ad9fb48486b3598b5127",
+      "wild": []
+    },
+    "idle-prompt-when-idle-does-nothing": {
+      "digest": "e098e70b36c8b1fa0ea9601267f64abb4dd0ddfd8d680bf9488db8a69f8ac2a8",
+      "wild": []
+    },
+    "idle-prompt-when-working": {
+      "digest": "e2007c5b4b981a56f67c42a11d666a07039f9566188693087063603709e82f71",
+      "wild": []
+    },
+    "no-session-id": {
+      "digest": "82ef43bbd45a37eee50d8db1be491b9a55efc8b81bd9fbb4ea800fefce0650bf",
+      "wild": []
+    },
+    "no-state": {
+      "digest": "f96e2ad83bc7721a01f943654c2f3ae82301ccd4d84403cab4099e9170120b2b",
+      "wild": []
+    },
+    "not-json": {
+      "digest": "3c8d6d9ebdf1002e027059026e4a05f68a8460891be91f081b2a790ab14ff1fc",
+      "wild": []
+    },
+    "other-notification-does-nothing": {
+      "digest": "ad60e434a72f81c45d4f12e5120454124698f621975f4c2b1a1aa648d6aa2d97",
+      "wild": []
+    },
+    "permission-prompt-waits": {
+      "digest": "b75f229d30092ba78194a0e26abf4c6a7c3ec74c85efef0915bd4097803a8434",
+      "wild": []
+    },
+    "registry-entry-of-a-pid-that-is-not-claude": {
+      "digest": "c19ae00e5040087e6f35ba0edb1246bbd014368d602ef8f883fa3c784138672b",
+      "wild": []
+    },
+    "session-id-with-a-slash": {
+      "digest": "21b7b30a43eb725827d6d95d6a0cf7063e58e1b3e9f0e12b645ce4ae66c8ec4e",
+      "wild": []
+    },
+    "start": {
+      "digest": "63844fff499fd7dd7c4ed964de92696a307001739c4e4093d7604aee7e693010",
+      "wild": []
+    },
+    "start-after-compaction-keeps-the-agents": {
+      "digest": "ec1a432eedbc17ceae31637249ff4b9c9e4455a568e51356be330ade9a242544",
+      "wild": []
+    },
+    "start-drops-the-agents": {
+      "digest": "b3c33d8d4ebc9c32319aa028f7bcb3e563ab340d75612112f140772363d7714b",
+      "wild": []
+    },
+    "unknown-state": {
+      "digest": "004f6f467e38fa300557632a28ce8b2ea80c3f6066da6a3841b2890e693d5567",
+      "wild": []
+    },
+    "unsafe-session-id": {
+      "digest": "96aff479a84ed35ad375cbcebf319f0b57d80650dd334c52c26bcacf2abd9ca5",
+      "wild": []
+    },
+    "waiting": {
+      "digest": "1a4786b90727fb22ceb623247d2b7120a6358d8dc2e8031e871f5268ad1c7079",
+      "wild": []
+    },
+    "working": {
+      "digest": "cd01c602daa96981f47ca324b86d741d9d2e733d575f23d943697733cc7fd9b5",
+      "wild": []
+    }
+  }
+}
