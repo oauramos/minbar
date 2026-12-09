@@ -1,0 +1,6 @@
+variant    mini     from settings
+font-size  13       from settings
+stats      on       from settings
+net        off      from settings
+wifi-name  off      from settings
+workspaces 5        from settings

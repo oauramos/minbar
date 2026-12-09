@@ -1,0 +1,5 @@
+bin.name = "minbar"
+args = ["workspaces", "set", "Chrome", "2"]
+status.code = 0
+fs.sandbox = true
+fs.base = "workspaces-set-back-to-the-settings.in"

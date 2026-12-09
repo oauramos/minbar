@@ -1,0 +1,31 @@
+minbar — a macOS menu bar on SketchyBar. `minbar --…` passes through to `sketchybar --…`.
+
+Install
+  minbar setup [--yes] [--no-hooks]   settings, app, agents, font, shortcut, hooks, permissions
+  minbar uninstall [--yes]            undo setup (the formula stays: brew uninstall minbar)
+  minbar app [--force]                (re)build and sign MinBar.app (/Applications)
+  minbar identity [status|create]     the code-signing certificate that keeps permissions
+  minbar permissions                  open the two System Settings panes MinBar needs
+  minbar hooks [install|remove|status]  clawd's Claude Code hooks
+  minbar hotkey [set|remove]          the Notification Center shortcut the bell types
+  minbar agents [install|remove]      the launchd agents
+
+The running bar
+  minbar                              interactive menu (gum)
+  minbar status | doctor
+  minbar reload | restart | hide | show
+  minbar toggle <caffeine|wifi|bluetooth|tailscale|mute>
+  minbar volume <0-100>
+  minbar font-size [10-16 | + | - | reset]   every text on the bar, and its icons
+  minbar layout [variant <classic|mini|toggle> | <stats|net|wifi-name> <on|off|toggle> | reset]
+  minbar workspaces                   how many pills, and where each app opens
+  minbar workspaces count <1-20|reset>          pills on the bar
+  minbar workspaces set <app> <workspace|dynamic>   app: a name, a bundle id, or Name=id,id
+  minbar workspaces reset             back to the settings
+  minbar clawd [N|reset]              clawds shown before +K
+  minbar native-bar [show|hide]       the macOS menu bar (menubar-alpha)
+  minbar preview [on [dir] | off]     run a checkout's bar live
+  minbar inspect [item]               one item's properties
+  minbar version
+
+[..]

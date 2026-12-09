@@ -1,0 +1,4 @@
+bin.name = "minbar"
+args = ["workspaces", "set", "Chrome=com.google.Chrome,com.google.Chrome.helper", "4"]
+status.code = 0
+fs.sandbox = true

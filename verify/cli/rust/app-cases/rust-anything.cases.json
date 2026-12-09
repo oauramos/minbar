@@ -1,0 +1,317 @@
+{
+  "schema": "rust-anything-cases/1",
+  "cases": {
+    "agents-bad": {
+      "digest": "034e1fce2bdc014c884fff576451dc08821bf43e45a702a8df5aaf2e94982d7f",
+      "wild": []
+    },
+    "agents-remove-nothing-installed": {
+      "digest": "8c01be0224e33869752226625acfe7d3ddb05f020ba0b09d242b291c3a4aa59c",
+      "wild": []
+    },
+    "app-bad-flag": {
+      "digest": "685371a8722ea2d8f9209e45ea6aa68e65e8f588f2706e30dca3113088a46815",
+      "wild": []
+    },
+    "font-size": {
+      "digest": "d22ebc632ff8b34a2920ebe5494ac260bb04d6c4e89674e5a2cf4c642a931268",
+      "wild": []
+    },
+    "font-size-15": {
+      "digest": "ce84e95dbd34e58ef5f40c7610cdaf9516fc46c20e2920863207356e5d7e1d75",
+      "wild": []
+    },
+    "font-size-17": {
+      "digest": "50a9dd75a48335c8ef81a1b63d87114ef43d705e34c970f3006bd4c2d12bd956",
+      "wild": []
+    },
+    "font-size-9": {
+      "digest": "941097404be95f46682a16ae19e20d64a9862342d8f71069725b699b45648367",
+      "wild": []
+    },
+    "font-size-abc": {
+      "digest": "3202d537c055833c5bcfe646ba38d9e5553b357bbbadfdc7828f5f52e16a0f21",
+      "wild": []
+    },
+    "font-size-down": {
+      "digest": "730a3879f577053ddc73f2d0a1c828c0c70e225b65c2aab50ee7e58920065421",
+      "wild": []
+    },
+    "font-size-show": {
+      "digest": "c46e1d1f44f2f06dfc95b53f0caf2fa4143ae3be04dd7a6e681d2339e67aa91f",
+      "wild": []
+    },
+    "font-size-up-at-16": {
+      "digest": "d512ea6e8fe1a1383759a204c6713ca2b327768b4cc17a356ed89d2130552665",
+      "wild": []
+    },
+    "font-without-the-font-built": {
+      "digest": "fdb7e71568947038ae5e8404e56d9df1dd3245dc6e0c3e6c0d975af0900b805c",
+      "wild": []
+    },
+    "fontsize-reset": {
+      "digest": "fa49ce732bacf42c992abc7e260133ae56c5ceeb8355bf899396ff9cb54a7a81",
+      "wild": []
+    },
+    "h": {
+      "digest": "49f61c747c575391c2471682e8fdc038657d6bdea7c3bb79b7dccec33a5240c9",
+      "wild": []
+    },
+    "help": {
+      "digest": "c2a9024b2f43407b021479daf1ef16907261d2622790fba10270c815cc9f157f",
+      "wild": []
+    },
+    "help-2": {
+      "digest": "8065cf540a50defc5911dcd2aa5642a0dc812ba5dbff4e5a5ba421093d86ce1f",
+      "wild": []
+    },
+    "hide-needs-a-bar": {
+      "digest": "476a10847095b64b457c9d2128d3797535c5e091ef8d410c7bc2c390e73b5ae1",
+      "wild": []
+    },
+    "hooks-bad": {
+      "digest": "20d501ed012f94bde8bfa021dd0610677cf0ea59933375c40ba516e78b2ff699",
+      "wild": []
+    },
+    "hooks-status-none": {
+      "digest": "54b27319b3af61b8710d88346b9deb96752c0ccf34bd17719dbbe1f48aa8fb17",
+      "wild": []
+    },
+    "hotkey-bad": {
+      "digest": "d06431809ec2ff7325fdd03500214be91f14068de52efd281358704338699efa",
+      "wild": []
+    },
+    "identity-bad": {
+      "digest": "b6a81be2bac87b97baa61ece23107d2ddfc231d826ebf86ac3f5a29c0ac30148",
+      "wild": []
+    },
+    "inspect-needs-a-bar": {
+      "digest": "1192198573f4ff3b2267508c7e066467176929445a270416ba7a2eccb6684b41",
+      "wild": []
+    },
+    "layout": {
+      "digest": "a633ee1f6083bd9890bf800ac96be163d45b4d92bd9c49ee1c9ce8e4ccc28bbc",
+      "wild": []
+    },
+    "layout-bad-key": {
+      "digest": "78c019f84109477463142462d982ac9404f7eabaff1b8af9bca72d57c853ddc8",
+      "wild": []
+    },
+    "layout-bad-value": {
+      "digest": "21b8bc5589af10a4499be0ac6a31a2fa9c886bf8b871f8fe79f27acb04a464c3",
+      "wild": []
+    },
+    "layout-net-toggle": {
+      "digest": "81569d2d26d5e28b23a550731831e16f54cddcb10735b630d77f53b0a10b1f50",
+      "wild": []
+    },
+    "layout-network-0": {
+      "digest": "4861769a559eb573020a8827d37e3e9b60931043d1d57af9bda15cae8e287735",
+      "wild": []
+    },
+    "layout-reset": {
+      "digest": "1106432672d034beacd977e57f0aaab457ec98caba055ed35789549b30796e03",
+      "wild": []
+    },
+    "layout-reset-keeps-the-count": {
+      "digest": "3787f5f7e6ae2a9a79b7a6738357ee053b135edcfaf5cef45a4607b62be1e883",
+      "wild": []
+    },
+    "layout-ssid-1": {
+      "digest": "f6189fb04f3fca050ab905f2bf44d14c1f6b2d8d4836078b58b9332456d86ea4",
+      "wild": []
+    },
+    "layout-stats-off": {
+      "digest": "ceb58eaa9feffddd472f1a0c58ebc50946c9eef483a693c5f0fa63fe16b0afe3",
+      "wild": []
+    },
+    "layout-under-minbar-conf-mini": {
+      "digest": "3674fc0a96257e3c2afba9668a6ff6ae78997dadb6ded766702f145369ad2404",
+      "wild": []
+    },
+    "layout-variant-bad": {
+      "digest": "365513b379f9b904f7eef8d7d2bded792588c58802057346fa2b0298026de755",
+      "wild": []
+    },
+    "layout-variant-classic-is-the-default": {
+      "digest": "a216f1af6d0abbcf6da3f3707d00c6a356f37bb3d68ddba636e6bf4586df7c91",
+      "wild": []
+    },
+    "layout-variant-mini": {
+      "digest": "edd0d57bb4412101fcb814c90d7e287d5ded8ae558a187992d17f0e954a274be",
+      "wild": []
+    },
+    "layout-variant-toggle-from-mini": {
+      "digest": "7d93b8babdb7ebb55bbb383f918745217271770688c15cd697bca5f5544be2a2",
+      "wild": []
+    },
+    "layout-wifi-name-on": {
+      "digest": "6564d2651596fcdcffbe22ed60f0d34156f370ae5e5dfa3ca5b9756ed11ce361",
+      "wild": []
+    },
+    "layout-wifi-toggle": {
+      "digest": "18563f05eaa10d58e7a34c128b35d3178d86c46adbc9e9aa85f1a7bb3e96df8e",
+      "wild": []
+    },
+    "layout-with-an-override": {
+      "digest": "d84551c87e34562da72126c69491da388172cd6887c3969ab44924be215ac8fa",
+      "wild": []
+    },
+    "menubar-show": {
+      "digest": "44b86af6b8722a366c7622a953f6c18569b5acfaa61acf3fe037278a4aac7eb8",
+      "wild": []
+    },
+    "native-bar-hide": {
+      "digest": "e155c32a7ecf1941afb8737c4b6ff77609c23dc66e2dc95ba6bc869232b07bec",
+      "wild": []
+    },
+    "native-bar-not-installed": {
+      "digest": "f2df9cab6d908cabe4b8df961c994241d1f80555d53436a36efb86d9fb7dca50",
+      "wild": []
+    },
+    "no-verb-off-a-terminal": {
+      "digest": "b45d7a4c0fc0bf8b53ffd9174474e56d57c61696481a1cb634166ed54a361df8",
+      "wild": []
+    },
+    "passthrough-query-bar": {
+      "digest": "d88c4b9b0d76f3ab242d760f7e6500df93e11b882badef032033a2736134b4f4",
+      "wild": []
+    },
+    "passthrough-set": {
+      "digest": "b62625c332d9993622c349788acc56cc4449e8e70c71589ab8aef7c532db6683",
+      "wild": []
+    },
+    "preview-bad": {
+      "digest": "85cd1508ed91eeb6cdbb52a8eeaf528614fd3cdc0fc9c3fd6bfdfae16ce49860",
+      "wild": []
+    },
+    "preview-off-without-one": {
+      "digest": "7f94bcaffa41cd213ee39677042ab4db7a462a16922863c5b0fa380f8f7af8cd",
+      "wild": []
+    },
+    "query-cpu-needs-a-bar": {
+      "digest": "c73ab54ccd94c788f400160d000983376f180b9ab8ac9ecbd50c5e6ed1fa7d93",
+      "wild": []
+    },
+    "reload-needs-a-bar": {
+      "digest": "9f58b2ef19f9941dca37760e4903116d3bea667036114495fa6aca7c2408e594",
+      "wild": []
+    },
+    "restart-without-agent": {
+      "digest": "1f7f01ab488563dd0537e0ef4071533137800a1e478a536304c050eeb75e04a2",
+      "wild": []
+    },
+    "setup-bad-flag": {
+      "digest": "98035ae20535b63e4f423d5a8edddd718c9568e1ca0462433176469b806c5322",
+      "wild": []
+    },
+    "show-needs-a-bar": {
+      "digest": "14b0ec394751b9a5ffac7c6a97dc33d14e92b2a4f20e7bfbaad032291a68382f",
+      "wild": []
+    },
+    "toggle-unknown": {
+      "digest": "846a5306e2946e08572bbecaa5926bb237195fed4b6119dbac7509b26558f678",
+      "wild": []
+    },
+    "toggle-without-arg": {
+      "digest": "f717239feb794ca73226a3d8e53d94394e706c11db407d930a888793be471b10",
+      "wild": []
+    },
+    "unknown-verb": {
+      "digest": "1c157d26a5a5c8c80c5c6c2bcedf6ef0044512efc60b405b1fff0553982a6c8c",
+      "wild": []
+    },
+    "version": {
+      "digest": "48222ede5391d43e9eef08f33c5ebfa253091260922c9bcb179e4ec9dfd47393",
+      "wild": []
+    },
+    "version-5": {
+      "digest": "e7bda2b18799f9d5bfb73826405c422d6c67931301c8ab4fe0c8c00e973b43db",
+      "wild": []
+    },
+    "vol-1": {
+      "digest": "49bebd70ea7ff2f6bfba56d82219a3fc1ca07a53b34a0af75a1fc0555eb35347",
+      "wild": []
+    },
+    "volume": {
+      "digest": "cf2f4f48a9bf35a9a9ddaec979e9bf8c66d47ed7933947816a2c09df459beb06",
+      "wild": []
+    },
+    "volume-101": {
+      "digest": "fce221718043ad46802307035914e6c705998ece2fed194864045e230e16375a",
+      "wild": []
+    },
+    "volume-abc": {
+      "digest": "ef55acfcbde94eb026a677df6d654964eb99bcb3cadd72beac11e97dd6096ca2",
+      "wild": []
+    },
+    "workspaces-bad-verb": {
+      "digest": "cce171f67476ee8c1995bf2134a12d8e3c5d0b626495acd9565577bd3c6e89de",
+      "wild": []
+    },
+    "workspaces-count": {
+      "digest": "118ec9a19baad77c5ac86424a36607314d57c71665866cbfeb11b0a97aa6ad25",
+      "wild": []
+    },
+    "workspaces-count-0": {
+      "digest": "cdce0a1bb9561d35c281105735d233a1e22999c4d7f2c3e4e98a37cf77d4e5ae",
+      "wild": []
+    },
+    "workspaces-count-05": {
+      "digest": "83a06ab40dfc5f51559aef5e8c357269b66cd454a682a18cc31ba2ddbd4e751f",
+      "wild": []
+    },
+    "workspaces-count-21": {
+      "digest": "52f22b63f3239e62c918fab71598395e68f3b6c510bb9de64513a83c7a459dad",
+      "wild": []
+    },
+    "workspaces-count-5": {
+      "digest": "3ea444be02fdb576ae1313563a5c6539ed56d7050ee25461894f180a42381121",
+      "wild": []
+    },
+    "workspaces-count-reset": {
+      "digest": "c6e1ad9a9ffc71bf609803b6f8513115770f415432f2c621a91ecf99757e51cb",
+      "wild": []
+    },
+    "workspaces-reset": {
+      "digest": "8897c7218018558c691ee0e1013f45d64cc0cc29ac0f8cb4afbc2ae54c718909",
+      "wild": []
+    },
+    "workspaces-set-a-pinned-family-dynamic": {
+      "digest": "b4ca5090a0c58aab98d565e0cca732b879686d0fc2bb16339e3f1041a5aee7c4",
+      "wild": []
+    },
+    "workspaces-set-back-to-the-settings": {
+      "digest": "93c93299ad9c8c6e7496974a777ea2a99845d54d449f83d6426397c2163f7e44",
+      "wild": []
+    },
+    "workspaces-set-bad-ws": {
+      "digest": "0c204cd5df3166f5370c05f6ed8cd21e371f2c6105add01c79f816250800be1c",
+      "wild": []
+    },
+    "workspaces-set-chrome-ids-4": {
+      "digest": "c2133ab2270eb4a946274bb0f73bc398dac9208344a8cefc79871c2d2584c650",
+      "wild": []
+    },
+    "workspaces-set-com-a-b-3": {
+      "digest": "3ae1663bd0eea57cb08fa165710b6ec92b6d7b6122cc4c6d01da4a1605845978",
+      "wild": []
+    },
+    "workspaces-set-name-3": {
+      "digest": "ec149d1783eea5a82f27ffa373d3d87b40c130b8c0a2ac4d6570b09984c12e76",
+      "wild": []
+    },
+    "workspaces-set-name-3-52": {
+      "digest": "6c454ae871d9bc6be10cc58ce00f6bff74d5583fe4ac40a154c880ea09ddbded",
+      "wild": []
+    },
+    "workspaces-set-safari": {
+      "digest": "c8671bcc6463806cfc9eac558fabc10273aa05f6a8c7ffe5f61bd8573722da3a",
+      "wild": []
+    },
+    "workspaces-set-without-args": {
+      "digest": "1afa32a72eb3706528b2de38e8da16c019adcb71b868bbf3672d69df91c87632",
+      "wild": []
+    }
+  }
+}

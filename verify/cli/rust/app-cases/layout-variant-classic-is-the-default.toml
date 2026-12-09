@@ -1,0 +1,4 @@
+bin.name = "minbar"
+args = ["layout", "variant", "classic"]
+status.code = 0
+fs.sandbox = true

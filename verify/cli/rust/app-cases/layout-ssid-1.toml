@@ -1,0 +1,4 @@
+bin.name = "minbar"
+args = ["layout", "ssid", "1"]
+status.code = 0
+fs.sandbox = true

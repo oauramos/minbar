@@ -1,0 +1,4 @@
+bin.name = "minbar"
+args = ["workspaces", "set", "Safari", "bad ws"]
+status.code = 1
+fs.sandbox = true

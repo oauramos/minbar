@@ -1,0 +1,4 @@
+bin.name = "minbar"
+args = ["workspaces", "count", "5"]
+status.code = 0
+fs.sandbox = true

@@ -1,0 +1,6 @@
+variant    classic  from settings
+font-size  15       overridden (settings: 13)
+stats      on       from settings
+net        on       from settings
+wifi-name  off      from settings
+workspaces 8        from settings

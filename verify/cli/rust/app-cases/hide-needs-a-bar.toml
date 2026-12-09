@@ -1,0 +1,4 @@
+bin.name = "minbar"
+args = ["hide"]
+status.code = 1
+fs.sandbox = true

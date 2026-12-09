@@ -1,0 +1,5 @@
+bin.name = "minbar"
+args = ["font-size", "+"]
+status.code = 0
+fs.sandbox = true
+fs.base = "font-size.in"
