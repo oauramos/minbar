@@ -223,14 +223,17 @@ impl Daemon {
         }
     }
 
-    /// The bar quit (not restarted: a restart runs the rc, whose new daemon
-    /// replaces this one): nothing left to serve.
+    /// The bar was reloaded with another config (a preview, or back to a
+    /// shell MinBar) or quit, and no rc of ours replaced this daemon: its
+    /// sentinel item is gone. Stop, or clawd's frames would keep landing on
+    /// items that are no longer ours. Two misses, so a reload of our own (whose
+    /// new daemon stops this one anyway) never races it.
     fn check_bar(&mut self) {
-        if self.bar.running() {
+        if self.bar.query(crate::rc::SENTINEL).is_ok() {
             self.bar_missing = 0;
         } else {
             self.bar_missing += 1;
-            if self.bar_missing >= 3 {
+            if self.bar_missing >= 2 {
                 std::process::exit(0);
             }
         }

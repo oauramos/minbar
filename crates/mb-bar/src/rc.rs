@@ -19,6 +19,9 @@ use sbar::{Bar, Batch, EventServer};
 use crate::daemon::{Daemon, Msg};
 use crate::layout::{self, Env, Freqs};
 
+/// An invisible item the daemon adds last and looks for every 10 s.
+pub(crate) const SENTINEL: &str = "minbar.daemon";
+
 /// The daemon's bootstrap name for a bar: items send it their events.
 pub fn helper_name(bar: &str) -> String {
     format!("com.github.oauramos.minbar.{bar}")
@@ -190,6 +193,11 @@ fn daemon_main(bar_name: &str, replaced: bool) {
         first.remove("/.*/");
     }
     first.extend(&layout_batch);
+    // The daemon's sentinel: a reload to another config, or a new SketchyBar,
+    // starts from an empty bar, and its absence tells the daemon to go.
+    first
+        .add_item(SENTINEL, "left")
+        .set(SENTINEL, ["drawing=off", "updates=off"]);
 
     let (mut daemon, rx) = Daemon::new(bar.clone(), settings, theme, helper);
     if daemon.settings.clawd {
