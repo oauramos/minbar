@@ -77,6 +77,9 @@ impl App {
     /// A client message: apply it, act on what it asked, redraw. Returns the
     /// response for the client.
     pub fn handle(&mut self, args: &[String]) -> String {
+        if args.first().map(String::as_str) == Some("--mb-pointer") {
+            return self.test_pointer(&args[1..]);
+        }
         let rsp = self.model.handle(args);
         self.after();
         rsp
@@ -142,6 +145,11 @@ impl App {
     /// The displays changed (added, removed, resized, menu bar shown).
     pub fn displays_changed(&mut self) {
         self.model.displays = self.ui.displays(&self.model.displays);
+        if self.model.bar.show_in_fullscreen {
+            for d in &mut self.model.displays {
+                d.shown = true;
+            }
+        }
         self.model.active_adid = self.ui.active_adid(&self.model.displays);
         self.model.bar_dirty = true;
         self.model.needs_refresh = true;
@@ -172,6 +180,44 @@ impl App {
 
     pub fn ui_active_adid(&self) -> u32 {
         self.ui.active_adid(&self.model.displays)
+    }
+
+    /// `--mb-pointer <moved|entered|exited|left|right|other|scroll> <x> <y>
+    /// [delta]`: a pointer event at a global point, as the views would send
+    /// it (tests drive hover and clicks without moving the real cursor).
+    fn test_pointer(&mut self, a: &[String]) -> String {
+        let (Some(kind), Some(x), Some(y)) = (a.first(), a.get(1), a.get(2)) else {
+            return "[!] --mb-pointer <kind> <x> <y> [delta]\n".into();
+        };
+        let point = CGPoint {
+            x: crate::parse::to_float(x) as f64,
+            y: crate::parse::to_float(y) as f64,
+        };
+        let kind = match kind.as_str() {
+            "moved" => Pointer::Moved,
+            "entered" => Pointer::Entered,
+            "exited" => Pointer::Exited,
+            "left" => Pointer::Up("left"),
+            "right" => Pointer::Up("right"),
+            "other" => Pointer::Up("other"),
+            "scroll" => Pointer::Scroll,
+            k => return format!("[!] --mb-pointer: unknown kind '{k}'\n"),
+        };
+        let owner = match (self.ui.popup_at(point), self.ui.bar_at(point)) {
+            (Some(h), _) => Owner::Popup(h),
+            (None, Some(a)) => Owner::Bar(a),
+            (None, None) => Owner::Bar(1),
+        };
+        let scroll_delta = a.get(3).map(|d| crate::parse::strtol(d)).unwrap_or(0);
+        self.pointer(PointerEvent {
+            owner,
+            kind,
+            point,
+            button_code: 0,
+            modifiers: 0,
+            scroll_delta,
+        });
+        String::new()
     }
 
     fn adid_of(&self, owner: Owner) -> u32 {
@@ -484,6 +530,13 @@ pub fn run(opts: Options) -> ! {
     };
 
     crate::fonts::register_bundled();
+
+    // A bar is user-facing work even when every window covers it: no App
+    // Nap (it would batch the clock and delay redraws).
+    let _activity = objc2_foundation::NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+        objc2_foundation::NSActivityOptions::UserInitiatedAllowingIdleSystemSleep,
+        &objc2_foundation::NSString::from_str("MinBar draws the menu bar"),
+    );
 
     let (tx, rx) = mpsc::channel();
     let name = opts.bar_name.clone();

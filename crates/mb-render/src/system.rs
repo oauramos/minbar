@@ -49,6 +49,16 @@ impl App {
             SysEvent::DisplayChanged | SysEvent::SystemWoke => self.displays_changed(),
             SysEvent::SpaceChanged => {
                 self.model.active_adid = self.ui_active_adid();
+                // A fullscreen space hides the bar there (show_in_fullscreen aside).
+                let all = self.model.bar.show_in_fullscreen;
+                for d in &mut self.model.displays {
+                    let shown = all || !crate::sky::fullscreen_space(d.did);
+                    if shown != d.shown {
+                        d.shown = shown;
+                        self.model.bar_dirty = true;
+                        self.model.needs_refresh = true;
+                    }
+                }
             }
             _ => {}
         }

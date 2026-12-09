@@ -239,13 +239,23 @@ pub fn out_all<S: AsRef<OsStr>>(prog: &str, args: &[S]) -> String {
         .unwrap_or_default()
 }
 
-/// The sketchybar MinBar runs: the one on PATH, resolved through symlinks so
-/// the app copies a real file (Homebrew's bin/ entry is a link into the Cellar).
-pub fn sketchybar_bin() -> R<PathBuf> {
-    let Some(b) = which("sketchybar") else {
-        die!("sketchybar is not installed (brew install felixkratz/formulae/sketchybar)")
-    };
-    Ok(b.canonicalize().unwrap_or(b))
+/// The bar itself (mb-render's `minbar-bar`), which MinBar.app runs: in
+/// libexec next to the helpers, or next to this executable in a checkout.
+pub fn bar_bin() -> R<PathBuf> {
+    let mut candidates = vec![ctx().libexec.join("minbar-bar")];
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf))
+    {
+        candidates.push(dir.join("minbar-bar"));
+    }
+    match candidates.into_iter().find(|p| is_executable(p)) {
+        Some(b) => Ok(b.canonicalize().unwrap_or(b)),
+        None => die!(
+            "the bar (minbar-bar) is missing in {} (make install)",
+            ctx().libexec.display()
+        ),
+    }
 }
 
 /// The bar's pid, from its launchd agent.

@@ -251,6 +251,10 @@ struct Win {
     brackets: Retained<CALayer>,
     items: Retained<CALayer>,
     layers: HashMap<Id, Retained<CALayer>>,
+    /// The bitmap each layer shows (pointer), so an unchanged one is not set again.
+    contents: HashMap<Id, usize>,
+    /// The layers' order last time (later on top).
+    order: Vec<Id>,
     frame: CGRect,
     blur: Option<u32>,
     level: isize,
@@ -301,6 +305,8 @@ impl Win {
             brackets,
             items,
             layers: HashMap::new(),
+            contents: HashMap::new(),
+            order: Vec::new(),
             frame: rect(f64::NAN, 0.0, 0.0, 0.0),
             blur: None,
             level: i32::MIN as isize,
@@ -381,6 +387,18 @@ impl Win {
         l
     }
 
+    /// Show `img` in an item's layer, unless it already does.
+    fn show(&mut self, id: Id, img: Option<&Cf>) {
+        let ptr = img.map(|i| i.ptr() as usize).unwrap_or(0);
+        if self.contents.get(&id) == Some(&ptr) {
+            return;
+        }
+        if let Some(l) = self.layers.get(&id) {
+            set_contents(l, img);
+            self.contents.insert(id, ptr);
+        }
+    }
+
     fn close(&self) {
         self.panel.orderOut(None);
         self.panel.close();
@@ -445,7 +463,7 @@ impl Ui {
                 adid,
                 bounds,
                 builtin,
-                shown: true,
+                shown: !sky::fullscreen_space(did),
                 hidden: prev.map(|d| d.hidden).unwrap_or(false),
                 frame: rect(0.0, 0.0, 0.0, 0.0),
                 mouse_over: prev.map(|d| d.mouse_over).unwrap_or(false),
@@ -587,31 +605,37 @@ impl Ui {
                 };
                 seen.insert(it.id);
                 let img = self.bitmaps.get(&it.id).map(|b| b.image.clone());
-                let l = w.item_layer(it.id, it.is_bracket(), *f);
-                set_contents(l, img.as_ref());
+                w.item_layer(it.id, it.is_bracket(), *f);
+                w.show(it.id, img.as_ref());
             }
-            // Keep the layers in the model's order (later items on top).
+            // Keep the layers in the model's order (later items on top),
+            // touching the tree only when the order changed.
             let order: Vec<Id> = m
                 .items
                 .iter()
                 .filter(|i| seen.contains(&i.id))
                 .map(|i| i.id)
                 .collect();
-            for id in order {
-                if let Some(l) = w.layers.get(&id) {
-                    let parent = if m.by_id(id).is_some_and(|i| i.is_bracket()) {
-                        &w.brackets
-                    } else {
-                        &w.items
-                    };
-                    parent.addSublayer(l);
+            if order != w.order {
+                for &id in &order {
+                    if let Some(l) = w.layers.get(&id) {
+                        let parent = if m.by_id(id).is_some_and(|i| i.is_bracket()) {
+                            &w.brackets
+                        } else {
+                            &w.items
+                        };
+                        parent.addSublayer(l);
+                    }
                 }
+                w.order = order;
             }
+            let contents = &mut w.contents;
             w.layers.retain(|id, l| {
                 if seen.contains(id) {
                     true
                 } else {
                     l.removeFromSuperlayer();
+                    contents.remove(id);
                     false
                 }
             });
@@ -683,14 +707,16 @@ impl Ui {
                 };
                 seen.insert(row);
                 let img = self.bitmaps.get(&row).map(|b| b.image.clone());
-                let l = w.item_layer(row, it.is_bracket(), f);
-                set_contents(l, img.as_ref());
+                w.item_layer(row, it.is_bracket(), f);
+                w.show(row, img.as_ref());
             }
+            let contents = &mut w.contents;
             w.layers.retain(|id, l| {
                 if seen.contains(id) {
                     true
                 } else {
                     l.removeFromSuperlayer();
+                    contents.remove(id);
                     false
                 }
             });
@@ -715,6 +741,8 @@ impl Ui {
                 l.removeFromSuperlayer();
             }
             w.layers.clear();
+            w.contents.clear();
+            w.order.clear();
         }
         self.bitmaps.clear();
     }

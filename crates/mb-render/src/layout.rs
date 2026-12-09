@@ -69,12 +69,24 @@ impl Model {
     }
 
     fn set_frame(&mut self, i: usize, adid: u32, f: Option<CGRect>) {
-        let fr = &mut self.items[i].frames;
+        let it = &mut self.items[i];
         let k = adid as usize - 1;
-        if fr.len() <= k {
-            fr.resize(k + 1, None);
+        if it.frames.len() <= k {
+            it.frames.resize(k + 1, None);
         }
-        fr[k] = f;
+        it.frames[k] = f;
+        if let Some(f) = f {
+            if it.last_sizes.len() <= k {
+                it.last_sizes.resize(
+                    k + 1,
+                    CGSize {
+                        width: 1.0,
+                        height: 1.0,
+                    },
+                );
+            }
+            it.last_sizes[k] = f.size;
+        }
     }
 
     fn length_for_side(&self, d: &Display, side: u8) -> u32 {

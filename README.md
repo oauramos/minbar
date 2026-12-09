@@ -2,7 +2,7 @@
 
 # MinBar
 
-A macOS menu bar built on [SketchyBar](https://github.com/FelixKratz/SketchyBar): sober detached boxes
+A native macOS menu bar, in Rust (its bar engine a port of [SketchyBar](https://github.com/FelixKratz/SketchyBar)'s): sober detached boxes
 over a transparent bar, the front app's real menus on the left, AeroSpace workspaces in the middle, and
 on the right system stats, a mic/camera indicator, volume, a notification bell, quick toggles, battery,
 clock and [clawd](clawd/README.md), one pixel Claude Code mascot per session.
@@ -28,7 +28,8 @@ then caffeinate, Tailscale, Bluetooth, Wi-Fi and the wired link, and the clock.
 - **Hides the macOS menu bar for good**, restoring it on full-screen spaces.
 - **Two layouts**: `classic` for big screens, `mini` for laptops (stats as bars, slower polling).
 - **One font, one weight, one size** for every text, which `minbar font-size` changes.
-- **Written in Rust**: one daemon answers every item, no script per tick ([how it works](#how-it-works)).
+- **Written in Rust, no dependencies**: the bar draws itself (AppKit, Core Animation, CoreText), one
+  daemon answers every item, no script per tick, fonts inside the app ([how it works](#how-it-works)).
 
 ### Layouts
 
@@ -49,17 +50,19 @@ idle, arms up when it waits on you (the box glows). Details: [clawd/README.md](c
 ## Install
 
 ```sh
-brew tap felixkratz/formulae                        # SketchyBar's tap
-brew trust --formula felixkratz/formulae/sketchybar  # Homebrew's tap trust: a dependency from another tap
 brew install oauramos/minbar/minbar
-minbar setup                          # also offers the fonts: font-hack-nerd-font, font-sf-pro
+minbar setup
 ```
+
+Nothing else: no SketchyBar, no fonts to install (the icon font ships inside MinBar.app and text uses
+the system font), no other tools. AeroSpace and Tailscale are picked up when present.
 
 `minbar setup` writes `~/.config/minbar/minbar.conf`, builds `/Applications/MinBar.app`, starts the
 bar, assigns the Notification Center shortcut the bell uses (⌃⌥⌘N), offers to hide the macOS menu bar
 and to install clawd's Claude Code hooks, then opens the two permission panes. Run it again any time:
-every step is idempotent. If SketchyBar already runs as a brew service, stop it first
-(`brew services stop sketchybar`); MinBar never touches `~/.config/sketchybar`.
+every step is idempotent. If SketchyBar runs as a brew service, stop it first
+(`brew services stop sketchybar`): the two would draw over each other. MinBar never touches
+`~/.config/sketchybar`.
 
 Requires macOS 14.2 or later.
 
@@ -69,8 +72,8 @@ MinBar.app needs **Accessibility** (app menus, the bell's click), **Full Disk Ac
 count, read from macOS's notification database) and **Bluetooth** (the Bluetooth menu; macOS asks on its
 own). `minbar permissions` opens the panes.
 
-macOS ties those grants to the app's code signature. Package managers sign `sketchybar` ad hoc, so
-every upgrade would drop them. Make a code-signing certificate once per Mac and MinBar signs its app
+macOS ties those grants to the app's code signature. A build is signed ad hoc, so every upgrade would
+drop them. Make a code-signing certificate once per Mac and MinBar signs its app
 with it, so the grants survive upgrades:
 
 ```sh
@@ -78,7 +81,7 @@ minbar identity create   # asks for your password once, to trust the certificate
 minbar app --restart
 ```
 
-After `brew upgrade minbar` or `brew upgrade sketchybar`, run `minbar restart`.
+After `brew upgrade minbar`, run `minbar restart`.
 
 ## Use
 
@@ -91,7 +94,7 @@ terminal's):
   ✓ Accessibility granted (app menus, the bell's click)
   ✓ Full Disk Access granted (the bell's count)
   ✓ Bluetooth granted (the Bluetooth menu)
-  ✓ fonts installed
+  ✓ fonts shipped with the bar
   ✓ workspace pill follows AeroSpace (workspace 1)
   ✓ native menu bar hidden (menubar-alpha running)
   ✓ mic/camera indicator watching (off)
@@ -114,7 +117,7 @@ minbar workspaces set Slack 5     its new windows open on 5; `dynamic` undoes it
 minbar clawd 6                    clawds shown before +K
 minbar native-bar show|hide       the macOS menu bar
 minbar preview ~/src/minbar       run a checkout's bar live
-minbar --query bar                anything starting with - goes to sketchybar
+minbar --query bar                anything starting with - goes to the bar (SketchyBar's commands)
 ```
 
 ## Configure
@@ -146,8 +149,11 @@ With AeroSpace installed, the workspaces appear by themselves. To light the focu
 
 ```toml
 exec-on-workspace-change = ['/bin/bash', '-c',
-  'sketchybar --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE']
+  'minbar --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE']
 ```
+
+(`sketchybar --trigger …`, from an older setup, still works if SketchyBar's client is installed: the bar
+answers SketchyBar's protocol.)
 
 and match `persistent-workspaces` to `MINBAR_WORKSPACE_COUNT`. Leave about 42 px of top gap
 (`gaps.outer.top`) so windows clear the bar.
@@ -241,7 +247,7 @@ SketchyBar is most of it.
 
 ```sh
 nix develop          # or any Rust toolchain (1.82+) with Apple's clang
-make                 # target/release/{minbar,minbarrc,minbar-clawd-hook}, the Simple Icons font into fonts/
+make                 # target/release/{minbar,minbar-bar,minbarrc,minbar-clawd-hook}, the Simple Icons font into fonts/
 target/release/minbar help
 make check           # cargo fmt --check, clippy -D warnings, the tests
 minbar preview .     # run this checkout's bar live (minbar preview off goes back)
@@ -252,13 +258,14 @@ The workspace, `crates/`:
 
 | Crate | What it is | Was |
 |---|---|---|
-| `sbar` | SketchyBar's Mach IPC: commands to the bar, events from it (`mach_helper`) | the `sketchybar` client, run per command |
+| `mb-render` | `minbar-bar`, the bar: SketchyBar's item model, commands and layout ported to Rust, drawn with AppKit, Core Animation and CoreText | SketchyBar (C, Objective-C) |
+| `sbar` | the bar's Mach protocol (SketchyBar's): commands to the bar, events from it (`mach_helper`) | the `sketchybar` client, run per command |
 | `mb-conf` | settings, theme, paths | `bar/config.sh`, `bar/theme.sh` |
 | `mb-bar` | `minbarrc` and the daemon behind every item | `bar/minbarrc`, `bar/plugins/*.sh` |
 | `mb-sys` | CPU, RAM, disk, network, battery, Wi-Fi, Bluetooth, volume… read in-process | `vm_stat`, `iostat`, `netstat`, `pmset`, `networksetup`, `blueutil`, `osascript`… |
 | `mb-native` | Accessibility menus, the mic/camera watcher, menubar-alpha | `helpers/*` (C, Objective-C) |
 | `mb-clawd` | clawd: widget, renderer, animation, the Claude Code hook | `clawd/src/*.sh`, `tools/gen-clawd.py` |
-| `minbar` | the CLI, and `menus` / `mic-cam` / `menubar-alpha` by the name it runs under | `bin/minbar`, `cli/*.sh` |
+| `minbar` | the CLI (its prompts drawn by itself), and `menus` / `mic-cam` / `menubar-alpha` by the name it runs under | `bin/minbar`, `cli/*.sh`, gum |
 | `mb-bench` | `minbar-bench`, what the bar costs the machine ([bench/](bench/README.md)) | |
 | `mb-tools` | `minbar-glyphs`, the Simple Icons table | `scripts/glyphs.jq` |
 
@@ -267,7 +274,8 @@ shell CLI, which the Rust one replays (`verify/README.md`).
 
 ## Credits
 
-MinBar runs [SketchyBar](https://github.com/FelixKratz/SketchyBar) by Felix Kratz, unmodified.
+MinBar's bar (`crates/mb-render`) ports [SketchyBar](https://github.com/FelixKratz/SketchyBar) by Felix
+Kratz: its item model, commands, layout and drawing, rewritten in Rust (GPL-3.0, as SketchyBar).
 `menus` is a Rust port of `helpers/menus` from [Felix Kratz's dotfiles](https://github.com/FelixKratz/dotfiles);
 `menubar-alpha` makes the same SkyLight call as [yabai](https://github.com/koekeishiya/yabai)'s
 `menubar_opacity`. Licenses and the rest: [NOTICE.md](NOTICE.md). MinBar is GPL-3.0; clawd keeps its

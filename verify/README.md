@@ -23,6 +23,10 @@ with the files each one leaves in `$HOME` and the commands it sends to the bar.
   `/Applications`, `defaults` or System Settings whatever `$HOME` is), and `font` (it copies a 1.4 MB
   font into the case).
 
+On `native-bar` the cases were recorded again from the Rust CLI after 73 of the 77 still matched the
+shell recording: the other 4 are the usage text, changed on purpose (the bar is no longer SketchyBar, and
+`minbar font` is gone with the fonts it installed).
+
 ```sh
 cargo build -p minbar
 rust-anything app replay verify/cli --build "./run.sh rust"            # 77/77
@@ -53,6 +57,8 @@ SHELL_HOOK=~/src/minbar-main/clawd/src/clawd.hook.sh rust-anything app record ve
 
 | Part | How | Result |
 |---|---|---|
+| The bar (`mb-render` against SketchyBar 2.23) | both bars as test instances (their own bar names, so the running bar is untouched) fed the same command stream: the full layout, then the real Rust daemon driving each (same settings and clawd state, copied); every item's `--query` bounding rect compared, and screen captures of both | the 50 drawn items on the same pixels; captures differ by at most 3 levels per channel inside the boxes |
+| The bar's events | `--mb-pointer` (a test hook: a pointer event at a point, without moving the cursor) on the test bar run by the real daemon: right click on Wi-Fi, into its menu, out of the bar | the menu opens with its three rows, stays while the pointer is in it, closes 400 ms after it leaves |
 | The rc (`bar/minbarrc` → `mb-bar`) | the shell rc under a recording `sketchybar` vs the Rust batch, command by command (`script=`/`click_script=` mapped to `mach_helper` + `mouse.clicked`), 7 configurations | identical |
 | The daemon | `crates/mb-bar/examples/e2e.rs`: the real `minbarrc` against a fake bar (`sbar::BarServer`), events posted as SketchyBar posts them | every plugin's output |
 | System readings (`mb-sys`) | each read against the tool the plugin ran (`vm_stat`, `df`, `netstat`, `route`, `networksetup`, `pmset`, `blueutil`, `osascript`, `sqlite3`, `pgrep`…) | same values |

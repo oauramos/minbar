@@ -50,15 +50,15 @@
       "wild": []
     },
     "h": {
-      "digest": "49f61c747c575391c2471682e8fdc038657d6bdea7c3bb79b7dccec33a5240c9",
+      "digest": "c713b4db47fdcca57fedbe5283a72825cb603eaa94062d5529229397150223d2",
       "wild": []
     },
     "help": {
-      "digest": "c2a9024b2f43407b021479daf1ef16907261d2622790fba10270c815cc9f157f",
+      "digest": "209eeb237b68872f3ba25e3dad80b461225f95148fa95ed4d48f5f6b09f3a8b0",
       "wild": []
     },
     "help-2": {
-      "digest": "8065cf540a50defc5911dcd2aa5642a0dc812ba5dbff4e5a5ba421093d86ce1f",
+      "digest": "dae91a284a058533e4d35bacd48a468ed46e32d58ac160ba5f1cdba0c9c4bb5c",
       "wild": []
     },
     "hide-needs-a-bar": {
@@ -166,7 +166,7 @@
       "wild": []
     },
     "no-verb-off-a-terminal": {
-      "digest": "b45d7a4c0fc0bf8b53ffd9174474e56d57c61696481a1cb634166ed54a361df8",
+      "digest": "ba8b50ffa0c1005648d3cd35f37b3e5c8bdf83494b45f740cd2691811805c743",
       "wild": []
     },
     "passthrough-query-bar": {

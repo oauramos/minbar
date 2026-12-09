@@ -12,8 +12,8 @@ use mb_conf::Settings;
 use sha2::{Digest, Sha256};
 
 use crate::common::{
-    self, ctx, daemon_pid, die, has, note, ok, out, out_all, run, sketchybar_bin, which, Exit,
-    ALPHA, BUNDLE_ID, LABEL, MICCAM, R, VERSION, WORKSPACES,
+    self, bar_bin, ctx, daemon_pid, die, note, ok, out, out_all, run, which, Exit, ALPHA,
+    BUNDLE_ID, LABEL, MICCAM, R, VERSION, WORKSPACES,
 };
 use crate::prompt::{self, confirm};
 
@@ -21,9 +21,9 @@ use crate::prompt::{self, confirm};
 //
 // macOS ties Accessibility and Full Disk Access to the code signature of the
 // process launchd starts, and every helper the bar runs uses that process's
-// grants. Package managers sign sketchybar ad hoc, so its identity is the
-// file's hash and every upgrade drops the grants. MinBar copies the binary,
-// unmodified, into MinBar.app (/Applications; a fixed bundle id) and signs it
+// grants. A build is signed ad hoc, so its identity is the file's hash and
+// every upgrade would drop the grants. MinBar puts the bar (minbar-bar) and
+// its fonts into MinBar.app (/Applications; a fixed bundle id) and signs it
 // with a certificate of your own: the identity becomes "bundle id + that
 // certificate", which an upgrade keeps. No certificate: signed ad hoc.
 
@@ -63,16 +63,40 @@ fn app_signed_by_identity(id: &str) -> bool {
 
 /// Everything the bundle is made of; a different line means rebuild it.
 fn app_wanted(s: &Settings) -> R<String> {
-    let sb = sketchybar_bin()?;
+    let bar = bar_bin()?;
+    let fonts: String = bundled_fonts().iter().map(|f| sha256_file(f)).collect();
     Ok(format!(
-        "{} {} {} {} {} {}",
+        "{} {} {} {} {} {} {}",
         ctx().app.display(),
-        sb.display(),
-        sha256_file(&sb),
+        bar.display(),
+        sha256_file(&bar),
         VERSION,
         s.signing_identity,
-        sha256_file(&app_icon())
+        sha256_file(&app_icon()),
+        fonts
     ))
+}
+
+/// The fonts the bar draws with, shipped in `<root>/fonts`: registered by the
+/// bar for itself, nothing goes to ~/Library/Fonts.
+pub fn bundled_fonts() -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(ctx().root.join("fonts"))
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    let ext = p
+                        .extension()
+                        .and_then(|x| x.to_str())
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    matches!(ext.as_str(), "otf" | "ttf")
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort();
+    v
 }
 
 pub fn app_current(s: &Settings) -> R<bool> {
@@ -83,24 +107,6 @@ pub fn app_current(s: &Settings) -> R<bool> {
             &[std::ffi::OsStr::new("--verify"), ctx().app.as_os_str()],
         )
         && (!has_identity(&s.signing_identity) || app_signed_by_identity(&s.signing_identity)))
-}
-
-/// SketchyBar's own license goes in the bundle: Homebrew keeps it next to the
-/// binary's prefix; otherwise MinBar's copy (the same GPL-3.0 text).
-fn sketchybar_license() -> R<Option<PathBuf>> {
-    let sb = sketchybar_bin()?;
-    let prefix = sb
-        .parent()
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-        .unwrap_or_default();
-    let candidates = [
-        prefix.join("LICENSE.md"),
-        prefix.join("LICENSE"),
-        prefix.join("share/doc/sketchybar/LICENSE.md"),
-        ctx().root.join("LICENSE"),
-    ];
-    Ok(candidates.into_iter().find(|f| f.is_file()))
 }
 
 pub fn app_signature(s: &Settings) -> String {
@@ -139,10 +145,7 @@ pub fn do_app(args: &[&str]) -> R {
         }
         return Ok(());
     }
-    let sb = sketchybar_bin()?;
-    let version = out(sb.to_str().unwrap_or("sketchybar"), &["--version"]);
-    let version = version.lines().next().unwrap_or("").trim();
-    let version = version.strip_prefix("sketchybar-v").unwrap_or(version);
+    let bar = bar_bin()?;
     let _ = std::fs::remove_dir_all(app);
     let contents = app.join("Contents");
     io(
@@ -154,31 +157,41 @@ pub fn do_app(args: &[&str]) -> R {
         contents.display(),
     )?;
     io(std::fs::create_dir_all(&ctx().state), ctx().state.display())?;
-    let exe = contents.join("MacOS/sketchybar");
-    io(std::fs::copy(&sb, &exe), exe.display())?;
+    let exe = contents.join("MacOS/MinBar");
+    io(std::fs::copy(&bar, &exe), exe.display())?;
     io(
         std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)),
         exe.display(),
     )?;
     let template = ctx().root.join("app/Info.plist.in");
     let plist = io(std::fs::read_to_string(&template), template.display())?
-        .replace("@VERSION@", if version.is_empty() { "0" } else { version })
+        .replace("@VERSION@", VERSION)
         .replace("@BUNDLE_ID@", BUNDLE_ID)
         .replace("@MINBAR_VERSION@", VERSION);
     io(
         std::fs::write(contents.join("Info.plist"), plist),
         "Info.plist",
     )?;
-    let Some(license) = sketchybar_license()? else {
-        die!(
-            "no LICENSE for MinBar.app (looked next to sketchybar and in {})",
-            ctx().root.display()
-        )
-    };
-    io(
-        std::fs::copy(&license, contents.join("Resources/LICENSE.md")),
-        license.display(),
-    )?;
+    for (src, dst) in [("LICENSE", "LICENSE"), ("NOTICE.md", "NOTICE.md")] {
+        let from = ctx().root.join(src);
+        if !from.is_file() {
+            die!("{} missing (make install)", from.display());
+        }
+        io(
+            std::fs::copy(&from, contents.join("Resources").join(dst)),
+            from.display(),
+        )?;
+    }
+    let fonts = contents.join("Resources/fonts");
+    io(std::fs::create_dir_all(&fonts), fonts.display())?;
+    for f in bundled_fonts() {
+        let to = fonts.join(f.file_name().unwrap_or_default());
+        io(std::fs::copy(&f, &to), f.display())?;
+        io(
+            std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o644)),
+            to.display(),
+        )?;
+    }
     let icon = contents.join("Resources/AppIcon.icns");
     io(std::fs::copy(app_icon(), &icon), app_icon().display())?;
     io(
@@ -196,7 +209,7 @@ pub fn do_app(args: &[&str]) -> R {
             .unwrap_or(false);
     if !signed {
         note(format!(
-            "no usable '{id}' certificate: MinBar.app is signed ad hoc, so its permissions reset whenever sketchybar is upgraded (minbar identity create)"
+            "no usable '{id}' certificate: MinBar.app is signed ad hoc, so its permissions reset whenever MinBar is upgraded (minbar identity create)"
         ));
         run(
             "codesign",
@@ -486,7 +499,7 @@ fn write_agent(label: &str, log: &str, argv: &[&str]) -> R {
 }
 
 /// The daemon's PATH: MinBar's helpers, then wherever the tools it calls by
-/// name live (sketchybar, aerospace, blueutil, tailscale, jq), then the system.
+/// name live (aerospace, tailscale), then the system.
 pub fn agent_path() -> String {
     let mut dirs: Vec<String> = vec![ctx().libexec.to_string_lossy().into_owned()];
     let mut add = |d: String| {
@@ -494,14 +507,7 @@ pub fn agent_path() -> String {
             dirs.push(d);
         }
     };
-    for t in [
-        "sketchybar",
-        "aerospace",
-        "blueutil",
-        "tailscale",
-        "jq",
-        "python3",
-    ] {
+    for t in ["aerospace", "tailscale"] {
         let p = which(t).unwrap_or_else(|| PathBuf::from("/usr/bin/x"));
         add(p
             .parent()
@@ -588,7 +594,7 @@ fn agents(verb: &str, hide: Option<bool>) -> R {
                     pids_text(&others)
                 ));
             }
-            let exe = ctx().app.join("Contents/MacOS/sketchybar");
+            let exe = ctx().app.join("Contents/MacOS/MinBar");
             write_agent(
                 LABEL,
                 "minbar",
@@ -623,61 +629,25 @@ fn agents(verb: &str, hide: Option<bool>) -> R {
     }
 }
 
-// ---------------------------------------------------------------- the Simple Icons font
+// ---------------------------------------------------------------- fonts
 
-pub fn do_font() -> R {
-    let src = ctx().root.join("fonts/SimpleIcons.otf");
-    let dst = ctx().home.join("Library/Fonts/SimpleIcons.otf");
-    if !src.is_file() {
-        die!("{} missing (make fonts)", src.display());
-    }
-    if let (Ok(a), Ok(b)) = (std::fs::read(&src), std::fs::read(&dst)) {
-        if a == b {
-            return Ok(());
-        }
-    }
-    io(
-        std::fs::create_dir_all(dst.parent().unwrap()),
-        "~/Library/Fonts",
-    )?;
-    // A fresh file, not a copy over: a copy from a read-only store would stay
-    // read-only and block the next update.
-    let _ = std::fs::remove_file(&dst);
-    io(std::fs::copy(&src, &dst), dst.display())?;
-    io(
-        std::fs::set_permissions(&dst, std::fs::Permissions::from_mode(0o644)),
-        dst.display(),
-    )?;
-    note("installed the Simple Icons font");
-    Ok(())
-}
-
-/// Fonts the theme names but MinBar does not ship (Homebrew casks).
+/// The fonts the bar needs that its install lacks (`make fonts` builds them).
 pub fn fonts_missing() -> Vec<&'static str> {
-    let dirs = [
-        ctx().home.join("Library/Fonts"),
-        PathBuf::from("/Library/Fonts"),
-    ];
-    let any = |prefix: &str| {
-        dirs.iter().any(|d| {
-            std::fs::read_dir(d)
-                .map(|rd| {
-                    rd.flatten().any(|e| {
-                        e.file_name()
-                            .to_string_lossy()
-                            .to_lowercase()
-                            .starts_with(prefix)
-                    })
-                })
-                .unwrap_or(false)
+    let have: Vec<String> = bundled_fonts()
+        .iter()
+        .filter_map(|p| {
+            p.file_name()
+                .map(|n| n.to_string_lossy().to_ascii_lowercase())
         })
-    };
+        .collect();
     let mut missing = Vec::new();
-    if !any("hacknerdfont") {
-        missing.push("font-hack-nerd-font");
-    }
-    if !any("sf-pro") {
-        missing.push("font-sf-pro");
+    for (prefix, name) in [
+        ("hacknerdfont", "Hack Nerd Font"),
+        ("simpleicons", "Simple Icons"),
+    ] {
+        if !have.iter().any(|f| f.starts_with(prefix)) {
+            missing.push(name);
+        }
     }
     missing
 }
@@ -930,9 +900,7 @@ pub fn do_setup(args: &[&str]) -> R {
             _ => die!("setup [--yes] [--no-hooks] [--no-agents]"),
         }
     }
-    if !has("sketchybar") {
-        die!("sketchybar is not installed (brew install felixkratz/formulae/sketchybar)");
-    }
+    bar_bin()?;
     if !common::is_executable(&ctx().libexec.join("menus")) {
         die!(
             "helpers missing in {} (make install)",
@@ -941,27 +909,6 @@ pub fn do_setup(args: &[&str]) -> R {
     }
     write_conf()?;
     let s = Settings::load();
-    // Fonts are Homebrew casks, which a formula cannot depend on: offer them here.
-    let missing = fonts_missing();
-    if !missing.is_empty() {
-        let list = missing.join(" ");
-        if has("brew")
-            && confirm(&format!(
-                "Install the fonts the bar draws with (brew install --cask {list})?"
-            ))
-        {
-            let mut a = vec!["install", "--cask"];
-            a.extend(&missing);
-            if run("brew", &a).is_err() {
-                note(format!("font install failed: brew install --cask {list}"));
-            }
-        } else {
-            note(format!(
-                "fonts the bar draws with are missing: brew install --cask {list}"
-            ));
-        }
-    }
-    do_font()?;
     do_app(&[])?;
     do_hotkey("set")?;
     let hide =

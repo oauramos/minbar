@@ -9,7 +9,7 @@
   <key>CFBundleDisplayName</key>
   <string>MinBar</string>
   <key>CFBundleExecutable</key>
-  <string>sketchybar</string>
+  <string>MinBar</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>CFBundlePackageType</key>
@@ -23,6 +23,6 @@
   <key>LSUIElement</key>
   <true/>
   <key>NSHumanReadableCopyright</key>
-  <string>MinBar @MINBAR_VERSION@ runs SketchyBar @VERSION@ by Felix Kratz (https://github.com/FelixKratz/SketchyBar), unmodified, GPL-3.0: see Resources/LICENSE.md. MinBar: https://github.com/oauramos/minbar, GPL-3.0.</string>
+  <string>MinBar @MINBAR_VERSION@ (https://github.com/oauramos/minbar), GPL-3.0: see Resources/LICENSE and Resources/NOTICE.md. Its bar ports SketchyBar by Felix Kratz (https://github.com/FelixKratz/SketchyBar, GPL-3.0).</string>
 </dict>
 </plist>

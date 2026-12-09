@@ -66,11 +66,6 @@ let
   path = lib.concatStringsSep ":" (
     [
       libexec
-      (lib.makeBinPath [
-        cfg.sketchybarPackage
-        pkgs.blueutil
-        pkgs.jq
-      ])
     ]
     ++ cfg.extraPath
     ++ [
@@ -101,16 +96,11 @@ let
 in
 {
   options.programs.minbar = {
-    enable = mkEnableOption "MinBar, a macOS menu bar on SketchyBar";
+    enable = mkEnableOption "MinBar, a macOS menu bar";
     package = mkOption {
       type = types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
       description = "The MinBar package.";
-    };
-    sketchybarPackage = mkOption {
-      type = types.package;
-      default = pkgs.sketchybar;
-      description = "The SketchyBar MinBar.app is built from.";
     };
     variant = mkOption {
       type = types.enum [
@@ -232,17 +222,14 @@ in
   };
 
   config = mkIf cfg.enable {
-    # sketchybar too: AeroSpace's exec-on-workspace-change and you call it by name.
-    home.packages = [
-      pkg
-      cfg.sketchybarPackage
-    ];
+    # `minbar --trigger …` is what AeroSpace's exec-on-workspace-change calls.
+    home.packages = [ pkg ];
     home.file.".config/minbar/minbar.conf".text = conf;
     home.file.".config/minbar/workspaces.conf" = mkIf (cfg.workspaces.apps != { }) { text = appRules; };
 
     launchd.agents = {
       minbar = agent label "minbar" [
-        "${cfg.appDirectory}/MinBar.app/Contents/MacOS/sketchybar"
+        "${cfg.appDirectory}/MinBar.app/Contents/MacOS/MinBar"
         "--config"
         "${root}/bar/minbarrc"
       ];
@@ -264,8 +251,6 @@ in
         run ${pkg}/bin/minbar "$@" ||
           echo "minbar: '$*' failed during activation; run \`minbar $*\` to see why" >&2
       }
-      export PATH="${lib.makeBinPath [ cfg.sketchybarPackage ]}:$PATH"
-      _minbar font
       _minbar app --quiet --restart
       _minbar hotkey set
       ${optionalString cfg.hideNativeMenuBar "run /usr/bin/defaults write NSGlobalDomain _HIHideMenuBar -bool true || true"}
