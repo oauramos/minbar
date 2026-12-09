@@ -113,9 +113,14 @@ pub fn add(b: &mut Batch, cfg: &mut Config, helper: &str) -> Layout {
 
 /// The shell's animation workers outlive a bar reload and would go on driving
 /// the same slots as the daemon: stop them, as the widget did on every load.
-/// Skipped under SBAR_RECORD, where nothing outside the recording is touched.
+/// Skipped under SBAR_RECORD, where nothing outside the recording is touched,
+/// and for any bar but MinBar's own (a test bar under another name, or
+/// MINBAR_E2E): the workers it would stop belong to the bar that is running.
 fn stop_shell_workers(state: &Path) {
-    if std::env::var_os("SBAR_RECORD").is_some_and(|v| !v.is_empty()) {
+    if std::env::var_os("SBAR_RECORD").is_some_and(|v| !v.is_empty())
+        || sbar::default_bar_name() != "sketchybar"
+        || std::env::var("MINBAR_E2E").as_deref() == Ok("1")
+    {
         return;
     }
     for tag in ["__clawd_anim__", "__clawd_herd_anim__"] {
