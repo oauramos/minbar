@@ -225,9 +225,10 @@ pub fn apply_overrides(raw: &mut BTreeMap<String, String>, text: &str) {
                 raw.insert(k.to_string(), v.to_string());
             }
             "MINBAR_WORKSPACE_COUNT"
-                if matches!(v.parse::<u32>(), Ok(1..=20)) && !v.starts_with('0') => {
-                    raw.insert(k.to_string(), v.to_string());
-                }
+                if matches!(v.parse::<u32>(), Ok(1..=20)) && !v.starts_with('0') =>
+            {
+                raw.insert(k.to_string(), v.to_string());
+            }
             _ => {}
         }
     }
