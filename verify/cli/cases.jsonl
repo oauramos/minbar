@@ -1,0 +1,78 @@
+{"name": "help", "args": ["help"], "stdin": "", "env": {}, "files": {}}
+{"name": "--help", "args": ["--help"], "stdin": "", "env": {}, "files": {}}
+{"name": "-h", "args": ["-h"], "stdin": "", "env": {}, "files": {}}
+{"name": "version", "args": ["version"], "stdin": "", "env": {}, "files": {}}
+{"name": "--version", "args": ["--version"], "stdin": "", "env": {}, "files": {}}
+{"name": "no verb off a terminal", "args": [], "stdin": "", "env": {}, "files": {}}
+{"name": "unknown verb", "args": ["frobnicate"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout", "args": ["layout"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout variant mini", "args": ["layout", "variant", "mini"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout with an override", "args": ["layout"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_VARIANT=mini\n"}}
+{"name": "layout variant toggle from mini", "args": ["layout", "variant", "toggle"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_VARIANT=mini\n"}}
+{"name": "layout variant classic is the default", "args": ["layout", "variant", "classic"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout stats off", "args": ["layout", "stats", "off"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout net toggle", "args": ["layout", "net", "toggle"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_SHOW_STATS=0\n"}}
+{"name": "layout wifi-name on", "args": ["layout", "wifi-name", "on"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout network 0", "args": ["layout", "network", "0"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout ssid 1", "args": ["layout", "ssid", "1"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout wifi toggle", "args": ["layout", "wifi", "toggle"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_SHOW_WIFI_NAME=1\n"}}
+{"name": "layout bad key", "args": ["layout", "colour", "on"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout bad value", "args": ["layout", "stats", "maybe"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout variant bad", "args": ["layout", "variant", "huge"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout reset", "args": ["layout", "reset"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_VARIANT=mini\nMINBAR_FONT_SIZE=15\n"}}
+{"name": "layout under minbar.conf mini", "args": ["layout"], "stdin": "", "env": {}, "files": {"home/.config/minbar/minbar.conf": "MINBAR_VARIANT=mini\nMINBAR_SHOW_NETWORK=0\n"}}
+{"name": "font-size show", "args": ["font-size"], "stdin": "", "env": {}, "files": {}}
+{"name": "font-size 15", "args": ["font-size", "15"], "stdin": "", "env": {}, "files": {}}
+{"name": "font-size +", "args": ["font-size", "+"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_FONT_SIZE=15\n"}}
+{"name": "font-size down", "args": ["font-size", "down"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_FONT_SIZE=11\n"}}
+{"name": "fontsize reset", "args": ["fontsize", "reset"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_FONT_SIZE=11\n"}}
+{"name": "font-size 17", "args": ["font-size", "17"], "stdin": "", "env": {}, "files": {}}
+{"name": "font-size 9", "args": ["font-size", "9"], "stdin": "", "env": {}, "files": {}}
+{"name": "font-size abc", "args": ["font-size", "abc"], "stdin": "", "env": {}, "files": {}}
+{"name": "font-size up at 16", "args": ["font-size", "up"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_FONT_SIZE=16\n"}}
+{"name": "toggle without arg", "args": ["toggle"], "stdin": "", "env": {}, "files": {}}
+{"name": "toggle unknown", "args": ["toggle", "radio"], "stdin": "", "env": {}, "files": {}}
+{"name": "volume 101", "args": ["volume", "101"], "stdin": "", "env": {}, "files": {}}
+{"name": "volume abc", "args": ["volume", "abc"], "stdin": "", "env": {}, "files": {}}
+{"name": "volume", "args": ["volume"], "stdin": "", "env": {}, "files": {}}
+{"name": "vol -1", "args": ["vol", "-1"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces count 5", "args": ["workspaces", "count", "5"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces count reset", "args": ["workspaces", "count", "reset"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_WORKSPACE_COUNT=5\n"}}
+{"name": "workspaces count 0", "args": ["workspaces", "count", "0"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces count 21", "args": ["workspaces", "count", "21"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces count 05", "args": ["workspaces", "count", "05"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces count", "args": ["workspaces", "count"], "stdin": "", "env": {}, "files": {}}
+{"name": "layout reset keeps the count", "args": ["layout", "reset"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/layout.env": "MINBAR_WORKSPACE_COUNT=3\nMINBAR_VARIANT=mini\n"}}
+{"name": "workspaces bad verb", "args": ["workspaces", "sideways"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces set without args", "args": ["workspaces", "set"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces set Safari", "args": ["workspaces", "set", "Safari"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces set bad ws", "args": ["workspaces", "set", "Safari", "bad ws"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces set =com.a.b 3", "args": ["workspaces", "set", "=com.a.b", "3"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces set Name= 3", "args": ["workspaces", "set", "Name=", "3"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces set Name=, 3", "args": ["workspaces", "set", "Name=,", "3"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces set Chrome=ids 4", "args": ["workspaces", "set", "Chrome=com.google.Chrome,com.google.Chrome.helper", "4"], "stdin": "", "env": {}, "files": {}}
+{"name": "workspaces set a pinned family dynamic", "args": ["workspaces", "set", "Chrome", "dynamic"], "stdin": "", "env": {}, "files": {"home/.config/minbar/workspaces.conf": "Chrome = com.google.Chrome, com.google.Chrome.helper -> 2\n"}}
+{"name": "workspaces set back to the settings", "args": ["workspaces", "set", "Chrome", "2"], "stdin": "", "env": {}, "files": {"home/.config/minbar/workspaces.conf": "Chrome = com.google.Chrome -> 2\n", "home/.local/state/minbar/workspaces.conf": "Chrome = com.google.Chrome -> 5\n"}}
+{"name": "workspaces reset", "args": ["workspaces", "reset"], "stdin": "", "env": {}, "files": {"home/.local/state/minbar/workspaces.conf": "Chrome = com.google.Chrome -> 5\n", "home/.local/state/minbar/layout.env": "MINBAR_WORKSPACE_COUNT=4\n"}}
+{"name": "identity bad", "args": ["identity", "frob"], "stdin": "", "env": {}, "files": {}}
+{"name": "hooks status (none)", "args": ["hooks", "status"], "stdin": "", "env": {}, "files": {}}
+{"name": "hooks bad", "args": ["hooks", "frob"], "stdin": "", "env": {}, "files": {}}
+{"name": "agents bad", "args": ["agents", "frob"], "stdin": "", "env": {}, "files": {}}
+{"name": "hotkey bad", "args": ["hotkey", "frob"], "stdin": "", "env": {}, "files": {}}
+{"name": "app bad flag", "args": ["app", "--frob"], "stdin": "", "env": {}, "files": {}}
+{"name": "setup bad flag", "args": ["setup", "--frob"], "stdin": "", "env": {}, "files": {}}
+{"name": "native-bar not installed", "args": ["native-bar"], "stdin": "", "env": {}, "files": {}}
+{"name": "native-bar hide", "args": ["native-bar", "hide"], "stdin": "", "env": {}, "files": {}}
+{"name": "menubar show", "args": ["menubar", "show"], "stdin": "", "env": {}, "files": {}}
+{"name": "preview bad", "args": ["preview", "sideways"], "stdin": "", "env": {}, "files": {}}
+{"name": "preview off without one", "args": ["preview", "off"], "stdin": "", "env": {}, "files": {}}
+{"name": "reload needs a bar", "args": ["reload"], "stdin": "", "env": {}, "files": {}}
+{"name": "hide needs a bar", "args": ["hide"], "stdin": "", "env": {}, "files": {}}
+{"name": "show needs a bar", "args": ["show"], "stdin": "", "env": {}, "files": {}}
+{"name": "inspect needs a bar", "args": ["inspect"], "stdin": "", "env": {}, "files": {}}
+{"name": "query cpu needs a bar", "args": ["query", "cpu"], "stdin": "", "env": {}, "files": {}}
+{"name": "restart without agent", "args": ["restart"], "stdin": "", "env": {}, "files": {}}
+{"name": "passthrough --query bar", "args": ["--query", "bar"], "stdin": "", "env": {}, "files": {}}
+{"name": "passthrough --set", "args": ["--set", "cpu", "label=x"], "stdin": "", "env": {}, "files": {}}
+{"name": "font without the font built", "args": ["font"], "stdin": "", "env": {}, "files": {}}
+{"name": "agents remove (nothing installed)", "args": ["agents", "remove"], "stdin": "", "env": {}, "files": {}}

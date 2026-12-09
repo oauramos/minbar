@@ -1,0 +1,3 @@
+#!/bin/sh
+# No agent is loaded: nothing to print, nothing to touch.
+exit 1
