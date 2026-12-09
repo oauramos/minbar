@@ -32,6 +32,23 @@ SHELL_MINBAR=~/src/minbar-main/bin/minbar rust-anything app record verify/cli \
   --normalize 'settings-line=Settings: ~/\.config/minbar/minbar\.conf \(.*\)\.' -- ./run.sh shell
 ```
 
+## hook/
+
+24 cases of clawd's Claude Code hook (`libexec/minbar/clawd-hook <state>`, the hook's JSON on stdin):
+every state, the notification types, subagents starting and stopping, compaction, unsafe ids, bad JSON,
+a registry entry. Compared: the session store the hook leaves (`home/.cache/sketchybar-clawd`). One
+normalizer: the owner line (the pid and start time of the Claude Code process above the hook, which
+differ per session). Both sides trigger `claude_state` on the running bar (the shell hook finds the real
+`sketchybar` whatever PATH says): that only makes it redraw.
+
+```sh
+cargo build -p mb-clawd --bin minbar-clawd-hook
+rust-anything app replay verify/hook --build "./run.sh rust"           # 24/24
+SHELL_HOOK=~/src/minbar-main/clawd/src/clawd.hook.sh rust-anything app record verify/hook \
+  --inputs verify/hook/cases.jsonl --fresh home --no-traps --timeout 20 --name clawd-hook \
+  --normalize 'owner=[0-9]+ [A-Z][a-z]{2}_[A-Z][a-z]{2}_+[0-9]+_[0-9:]+_[0-9]{4}_?' -- ./run.sh shell
+```
+
 ## What is checked elsewhere
 
 | Part | How | Result |
