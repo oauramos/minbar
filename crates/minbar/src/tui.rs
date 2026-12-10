@@ -525,7 +525,7 @@ pub fn do_preview(args: &[&str]) -> R {
             copy_rc(&bin)?;
             if !src.join("fonts/simple-icons.tsv").is_file() {
                 note(format!(
-                    "{}/fonts has no glyph table (make fonts): brand icons stay blank",
+                    "{}/fonts has no glyph table (cargo xtask fonts): brand icons stay blank",
                     src.display()
                 ));
             }
@@ -726,7 +726,7 @@ pub fn do_doctor() -> R {
         d.ok("fonts shipped with the bar");
     } else {
         d.bad(format!(
-            "fonts missing from the install: {} (make fonts)",
+            "fonts missing from the install: {} (cargo xtask fonts)",
             missing.join(", ")
         ));
     }

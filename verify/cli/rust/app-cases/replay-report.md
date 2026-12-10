@@ -1,6 +1,6 @@
 # App replay
 
-Build: `./run.sh rust`
+Build: `../../target/debug/xtask verify-run cli rust`
 
 Passed: 77/77
 

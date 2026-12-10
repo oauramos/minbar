@@ -1,5 +1,0 @@
-#!/usr/bin/python3 -B
-# Records the command, as sbar's SBAR_RECORD does: one compact JSON array per line.
-import json, os, sys
-with open(os.environ["SBAR_RECORD"], "a") as f:
-    f.write(json.dumps(sys.argv[1:], separators=(",", ":"), ensure_ascii=False) + "\n")

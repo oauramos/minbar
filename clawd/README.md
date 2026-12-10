@@ -170,7 +170,7 @@ export CLAWD_MODE=hero
 source "$CONFIG_DIR/clawd/clawd.widget.sh"
 ```
 
-Recoloring is automatic: each color is rendered once by the bundled generator (needs `python3`)
+Recoloring is automatic: each color is rendered once by the bar itself (`crates/mb-clawd`)
 and cached in `~/.cache/sketchybar-clawd/`. Set `CLAWD_COLOR=D97757` for classic Claude orange.
 
 **How many clawds before `+K`** — six by default (`CLAWD_HERD_MAX`). Change it from the
@@ -238,15 +238,15 @@ An 18×6 pixel clawd — rounded head, two eyes, four feet, plus a one-row band 
 (X eyes), `clawd-hammer-up` / `clawd-hammer-down` (working), `clawd-wait` (the widget adds the
 `?`), `clawd-sleep` (`-_-` plus a rising `zzz`).
 
-Regenerate them at any color or size (pure Python 3, no dependencies):
+Regenerate them at any color or size, from MinBar's checkout (the same drawing the bar does):
 
 ```sh
-python3 tools/gen-clawd.py --out ~/.config/sketchybar/clawd/frames --color 88c0d0 --cell-w 4 --cell-h 8
+cargo xtask clawd-frames --out ~/.config/sketchybar/clawd/frames --color 88c0d0 --cell-w 4 --cell-h 8
 # or a single pose: --pose hammer-up
 ```
 
-The pictures in this README come from the same art — `tools/gen-readme-assets.py` (needs Pillow)
-rebuilds them, so the docs can't drift from the mascot.
+The pictures in this README come from the same art — `cargo xtask readme-assets` rebuilds them,
+so the docs can't drift from the mascot.
 
 The clawd itself is borrowed from
 [claude-usage-stick](https://github.com/oauramos/claude-usage-stick), a little hardware dongle

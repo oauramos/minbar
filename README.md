@@ -250,12 +250,16 @@ the same session (26 sessions in clawd, 3 working); the shell column from an ear
 
 ```sh
 nix develop          # or any Rust toolchain (1.82+) with Apple's clang
-make                 # target/release/{minbar,minbar-bar,minbarrc,minbar-clawd-hook}, the Simple Icons font into fonts/
+cargo xtask          # target/release/{minbar,minbar-bar,minbarrc,minbar-clawd-hook}, the Simple Icons font into fonts/
 target/release/minbar help
-make check           # cargo fmt --check, clippy -D warnings, the tests
+cargo xtask check    # cargo fmt --check, clippy -D warnings, the tests
 minbar preview .     # run this checkout's bar live (minbar preview off goes back)
-scripts/privacy-check.sh
+cargo xtask privacy  # personal data in any file git would commit
+cargo xtask help     # install, fonts, font-subset, icon, clawd-frames, readme-assets…
 ```
+
+Everything is Rust and Nix: `cargo xtask` (`crates/mb-tools`) is the build, the install Homebrew and Nix
+run (`cargo xtask install PREFIX=…`), and the maintenance tasks that were shell and Python scripts.
 
 The workspace, `crates/`:
 
@@ -267,13 +271,14 @@ The workspace, `crates/`:
 | `mb-bar` | `minbarrc` and the daemon behind every item | `bar/minbarrc`, `bar/plugins/*.sh` |
 | `mb-sys` | CPU, RAM, disk, network, battery, Wi-Fi, Bluetooth, volume… read in-process | `vm_stat`, `iostat`, `netstat`, `pmset`, `networksetup`, `blueutil`, `osascript`… |
 | `mb-native` | Accessibility menus, the mic/camera watcher, menubar-alpha | `helpers/*` (C, Objective-C) |
-| `mb-clawd` | clawd: widget, renderer, animation, the Claude Code hook | `clawd/src/*.sh`, `tools/gen-clawd.py` |
+| `mb-clawd` | clawd: widget, renderer, animation, the Claude Code hook | `clawd/src/*.sh`, `clawd/tools/gen-clawd.py` |
 | `minbar` | the CLI (its prompts drawn by itself), and `menus` / `mic-cam` / `menubar-alpha` by the name it runs under | `bin/minbar`, `cli/*.sh`, gum |
 | `mb-bench` | `minbar-bench`, what the bar costs the machine ([bench/](bench/README.md)) | |
-| `mb-tools` | `minbar-glyphs`, the Simple Icons table | `scripts/glyphs.jq` |
+| `mb-tools` | `cargo xtask`: build, install, checks, and the maintenance tasks (privacy check, font subset, app icon, clawd's sprite and README pictures, verify/'s runner) | `Makefile`, `scripts/*.sh`, `scripts/glyphs.jq`, `clawd/tools/*.py`, `verify/*/run.sh` |
 
 `verify/` holds the [rust-anything](https://github.com/erkamyaman/rust-anything) cases recorded from the
-shell CLI, which the Rust one replays (`verify/README.md`).
+shell CLI, which the Rust one replays, and how each script `cargo xtask` replaced was checked against it
+(`verify/README.md`).
 
 ## Credits
 

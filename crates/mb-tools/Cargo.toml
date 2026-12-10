@@ -1,14 +1,21 @@
 [package]
 name = "mb-tools"
-description = "Build-time tools for MinBar"
+description = "MinBar's build, install and maintenance tasks: `cargo xtask …`"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
 
+# `cargo xtask` (.cargo/config.toml). Also the verify runner's stubs: run
+# under the name `sketchybar` or `launchctl`, it is that stub.
 [[bin]]
-name = "minbar-glyphs"
-path = "src/glyphs.rs"
+name = "xtask"
+path = "src/main.rs"
 
 [dependencies]
+libc.workspace = true
 serde_json.workspace = true
+mb-clawd.workspace = true
+regex-lite = "0.1"
+ab_glyph = "0.2"
+gif = "0.13"

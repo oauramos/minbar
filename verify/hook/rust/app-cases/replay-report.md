@@ -1,6 +1,6 @@
 # App replay
 
-Build: `./run.sh rust`
+Build: `../../target/debug/xtask verify-run hook rust`
 
 Passed: 24/24
 
