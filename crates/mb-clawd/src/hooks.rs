@@ -5,8 +5,8 @@
 //! clawd's own entries are replaced; the file is rewritten through the same
 //! inode, keeping its owner. A clawd entry is a matcher group any of whose
 //! commands runs the hook: the shell's clawd/src/clawd.hook.sh, or this one
-//! (`<minbar> clawd-hook <state>`), so an upgrade replaces the old entries
-//! instead of adding a second set.
+//! (`<minbar> clawd-hook <state>`, or libexec's own `…/clawd-hook <state>`),
+//! so an upgrade replaces the old entries instead of adding a second set.
 
 use std::io::{Error, ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -47,8 +47,14 @@ pub fn installed() -> bool {
 }
 
 /// Is `command` clawd's hook, shell or Rust?
+/// The verb (`<minbar> clawd-hook`) or the executable (`…/libexec/minbar/clawd-hook`,
+/// shell-quoted or not).
 pub fn is_clawd_command(command: &str) -> bool {
-    command.contains("clawd.hook.sh") || command.split_whitespace().any(|w| w == "clawd-hook")
+    command.contains("clawd.hook.sh")
+        || command.split_whitespace().any(|w| {
+            let w = w.trim_matches(|c| c == '\'' || c == '"');
+            w == "clawd-hook" || w.ends_with("/clawd-hook")
+        })
 }
 
 /// jq's `[.hooks[]? | (.command // "")] | any(test(…))` for one matcher group.
@@ -225,6 +231,25 @@ mod tests {
         assert_eq!(v["hooks"]["Stop"].as_array().unwrap().len(), 1);
         assert!(v["hooks"].get("SessionStart").is_none());
         assert!(v["hooks"].get("PreToolUse").is_some());
+    }
+
+    #[test]
+    fn libexec_hook_is_recognised_across_upgrades() {
+        let p = tmp("libexec");
+        install_at(&p, "/nix/store/a-minbar/libexec/minbar/clawd-hook").unwrap();
+        assert!(installed_at(&p));
+        // An upgrade (a new store path) replaces the set instead of adding one.
+        install_at(&p, "'/nix/store/b minbar/libexec/minbar/clawd-hook'").unwrap();
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        let stop = v["hooks"]["Stop"].as_array().unwrap();
+        assert_eq!(stop.len(), 1);
+        assert_eq!(
+            stop[0]["hooks"][0]["command"],
+            "'/nix/store/b minbar/libexec/minbar/clawd-hook' idle"
+        );
+        remove_at(&p).unwrap();
+        assert!(!installed_at(&p));
+        assert!(!is_clawd_command("/usr/bin/my-clawd-hooker idle"));
     }
 
     #[test]
