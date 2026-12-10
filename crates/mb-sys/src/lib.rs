@@ -16,6 +16,7 @@
 mod cf;
 mod cmd;
 
+pub mod apps;
 pub mod audio;
 pub mod bluetooth;
 pub mod clock;
@@ -27,4 +28,5 @@ pub mod notifications;
 pub mod power;
 pub mod procs;
 pub mod tailscale;
+pub mod vpn;
 pub mod watch;

@@ -14,7 +14,7 @@ clock and [clawd](clawd/README.md), one pixel Claude Code mascot per session.
 ![The app menus on the left](docs/bar-left.png)
 
 **Right**: clawd (one per Claude Code session: here three working, two asleep, and twelve idle for over an
-hour folded into one), CPU / RAM / DISK / NET, volume, the notification bell (`...` = more than nine new),
+hour folded into one), CPU / RAM / DISK / NET, volume, the notification bell (`...` = more than 99 new),
 then caffeinate, Tailscale, Bluetooth, Wi-Fi and the wired link, and the clock.
 
 ![The right side, classic layout](docs/bar-right.png)
@@ -22,9 +22,11 @@ then caffeinate, Tailscale, Bluetooth, Wi-Fi and the wired link, and the clock.
 - **App menus**: the frontmost app's native menus, clickable, read through Accessibility.
 - **Workspaces**: shown only when [AeroSpace](https://github.com/nikitabobko/AeroSpace) is installed.
 - **Notification bell**: opens Notification Center (which a hidden menu bar otherwise makes unreachable)
-  and counts what arrived since you last looked: 1–9, then `...`.
-- **Controls**: caffeinate, Tailscale (when installed), Bluetooth, Wi-Fi, wired link; a right click
-  opens a menu under the icon: On, Off, Settings.
+  and counts what arrived since you last looked: 1–99, then `...`.
+- **Controls**: caffeinate, Tailscale and Proton VPN (when installed), Bluetooth, Wi-Fi, wired link;
+  a right click opens a menu under the icon: On, Off, Settings. Nextcloud and LocalSend can join them,
+  lit while they run (their own menu bar icons are hidden with the macOS menu bar). `minbar tray`
+  picks the icons shown: all of them for a big screen, fewer for a laptop's room.
 - **Hides the macOS menu bar for good**, restoring it on full-screen spaces.
 - **Two layouts**: `classic` for big screens, `mini` for laptops (stats as bars, slower polling).
 - **One font, one weight, one size** for every text, which `minbar font-size` changes.
@@ -106,7 +108,8 @@ minbar                            interactive menu
 minbar doctor                     daemon, permissions, fonts, AeroSpace, helpers, clawd's hooks
 minbar status
 minbar reload | restart | hide | show
-minbar toggle caffeine|wifi|bluetooth|tailscale|mute
+minbar toggle caffeine|wifi|bluetooth|tailscale|protonvpn|nextcloud|localsend|mute
+minbar tray                       the tray icons, shown or not; `minbar tray nextcloud on`, `… reset`
 minbar volume 40
 minbar font-size 14               every text on the bar, 10 to 16 (also +, -, reset)
 minbar layout variant mini        runtime overrides of minbar.conf; `minbar layout reset` undoes them
@@ -133,6 +136,7 @@ minbar --query bar                anything starting with - goes to the bar (Sket
 | `MINBAR_SHOW_WIFI_NAME` | `0` | the SSID next to the Wi-Fi glyph |
 | `MINBAR_WORKSPACES` | `auto` | AeroSpace workspaces when installed; `off` hides them |
 | `MINBAR_WORKSPACE_COUNT` | 8 (5 on mini) | workspace pills (`minbar workspaces count` overrides it) |
+| `MINBAR_TRAY` | `connection,wifi,bluetooth,tailscale,protonvpn,caffeine` | the tray icons shown, also `nextcloud` and `localsend`; `none` for no box. The bar keeps its own order and skips what is not installed (`minbar tray` overrides it) |
 | `MINBAR_CLAWD` | `on` | clawd |
 | `MINBAR_NC_KEY` / `MINBAR_NC_MODS` | `45` / `ctrl,alt,cmd` | the Notification Center shortcut (⌃⌥⌘N); `minbar hotkey set` after a change |
 | `MINBAR_HIDE_NATIVE_BAR` | `1` | hide the macOS menu bar (`minbar setup` applies it) |
@@ -187,6 +191,16 @@ AeroSpace's window events, so this needs AeroSpace 0.21 or later. A rule here wi
 The toggle runs `tailscale up` / `down`, which needs no sudo once you logged in with
 `sudo tailscale up --operator=$USER`.
 
+### Proton VPN, Nextcloud, LocalSend
+
+Proton VPN's On and Off start and stop its VPN configuration (`scutil --nc`), the one System Settings
+lists: it connects to the app's last server, and the app need not be open. Connect once from the app
+so the configuration exists. Settings opens the app.
+
+Nextcloud and LocalSend are on while they run: On starts the app in the background, Off asks it to quit
+as the Dock does, Settings opens its window. RustDesk is left out: it runs a system service that quitting
+the app would not stop.
+
 ## Nix (home-manager)
 
 ```nix
@@ -196,6 +210,7 @@ home-manager.sharedModules = [ inputs.minbar.homeManagerModules.default ];
 programs.minbar = {
   enable = true;
   variant = "mini";
+  tray = [ "wifi" "bluetooth" "protonvpn" "nextcloud" ];  # the tray icons shown
   extraPath = [ "/opt/homebrew/bin" ];  # where aerospace / tailscale live
 };
 ```

@@ -91,6 +91,8 @@
     "restart-without-agent",
     "passthrough-query-bar",
     "passthrough-set",
-    "agents-remove-nothing-installed"
+    "agents-remove-nothing-installed",
+    "tray-unknown-icon",
+    "tray-bad-verb"
   ]
 }

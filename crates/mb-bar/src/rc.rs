@@ -32,18 +32,6 @@ pub fn pid_file(bar: &str) -> PathBuf {
     mb_conf::tmp_dir().join(format!("minbar.{bar}.daemon.pid"))
 }
 
-/// The path of `pid`'s executable.
-fn exe_of(pid: i32) -> Option<PathBuf> {
-    let mut buf = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
-    // SAFETY: buf is as large as proc_pidpath may write.
-    let n = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
-    if n <= 0 {
-        return None;
-    }
-    buf.truncate(n as usize);
-    Some(PathBuf::from(String::from_utf8_lossy(&buf).into_owned()))
-}
-
 fn alive(pid: i32) -> bool {
     // SAFETY: signal 0 only checks the pid.
     unsafe { libc::kill(pid, 0) == 0 }
@@ -63,7 +51,7 @@ fn stop_previous(bar: &str) -> bool {
     if pid <= 1 || pid == unsafe { libc::getpid() } || !alive(pid) {
         return false;
     }
-    let ours = exe_of(pid)
+    let ours = mb_sys::procs::exe_of(pid)
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .is_some_and(|n| n == "minbarrc");
     if !ours {
@@ -149,7 +137,6 @@ fn probe_env<'a>(
     root: &'a Path,
     helper: &'a str,
 ) -> Env<'a> {
-    let has_tailscale = mb_sys::procs::has_command("tailscale");
     Env {
         settings,
         theme,
@@ -157,12 +144,7 @@ fn probe_env<'a>(
         helper,
         has_aerospace: mb_sys::procs::has_command("aerospace"),
         has_battery: mb_sys::power::has_internal_battery(),
-        has_tailscale,
-        tailscale_glyph: if has_tailscale {
-            mb_conf::si_glyph(root, "tailscale").unwrap_or_default()
-        } else {
-            String::new()
-        },
+        tray: layout::tray_icons(settings, root, |c| c.installed()),
     }
 }
 

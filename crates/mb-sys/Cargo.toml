@@ -19,9 +19,10 @@ serde_json.workspace = true
 block2 = "0.6"
 dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
 # Not `workspace = true`: the workspace entry keeps AppKit's default (every
-# class), and watch.rs needs two.
+# class), and watch.rs and apps.rs need two (libc: an app by its pid).
 objc2-app-kit = { version = "0.3", default-features = false, features = [
     "std",
+    "libc",
     "NSRunningApplication",
     "NSWorkspace",
 ] }

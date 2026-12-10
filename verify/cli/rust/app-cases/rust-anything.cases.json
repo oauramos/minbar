@@ -50,15 +50,15 @@
       "wild": []
     },
     "h": {
-      "digest": "c713b4db47fdcca57fedbe5283a72825cb603eaa94062d5529229397150223d2",
+      "digest": "01f31690f34e1ba1bf588814d3548b1ed7161866359e8cdeeb32abc033229566",
       "wild": []
     },
     "help": {
-      "digest": "209eeb237b68872f3ba25e3dad80b461225f95148fa95ed4d48f5f6b09f3a8b0",
+      "digest": "12131fc7016c0e60b600e721eea1331b88976379c617bbb1fe28122c63d724c1",
       "wild": []
     },
     "help-2": {
-      "digest": "dae91a284a058533e4d35bacd48a468ed46e32d58ac160ba5f1cdba0c9c4bb5c",
+      "digest": "1edcadd2f417c1d4bb54e0ca8bff83e073d19590d2c42414dbb92d1711dab7c3",
       "wild": []
     },
     "hide-needs-a-bar": {
@@ -166,7 +166,7 @@
       "wild": []
     },
     "no-verb-off-a-terminal": {
-      "digest": "ba8b50ffa0c1005648d3cd35f37b3e5c8bdf83494b45f740cd2691811805c743",
+      "digest": "97ba5dc03f67dce403deae1d38d81eed36128bbb0963a2ce745ddb4e236b100b",
       "wild": []
     },
     "passthrough-query-bar": {
@@ -206,11 +206,19 @@
       "wild": []
     },
     "toggle-unknown": {
-      "digest": "846a5306e2946e08572bbecaa5926bb237195fed4b6119dbac7509b26558f678",
+      "digest": "105aa90af173f4ee43e47ee1b60ee37f11c5787dbbce399fc4715a7ff0f8d982",
       "wild": []
     },
     "toggle-without-arg": {
-      "digest": "f717239feb794ca73226a3d8e53d94394e706c11db407d930a888793be471b10",
+      "digest": "99c71e8b5efe4e0711eec63b668c466d4251d79779d2dfe5c885d103dc98ed40",
+      "wild": []
+    },
+    "tray-bad-verb": {
+      "digest": "24d3756296c56ead2da87569e9e176fd9605cfb23dd83276774c5da302d37edd",
+      "wild": []
+    },
+    "tray-unknown-icon": {
+      "digest": "2821477a2520f4cd33e3505049f3487375297d51596add0dadc08421d96d1ec2",
       "wild": []
     },
     "unknown-verb": {

@@ -21,6 +21,7 @@ use crate::install::{
 };
 use crate::prompt::{self, heading, Choose};
 use crate::workspaces;
+use mb_bar::controls::{Control, TRAY};
 
 // ---------------------------------------------------------------- the daemon
 
@@ -131,7 +132,22 @@ pub fn do_toggle(what: &str) -> R {
             mb_bar::volume::toggle_mute(&bar);
             "mute"
         }
-        _ => die!("toggle what? caffeine | wifi | bluetooth | tailscale | mute"),
+        "vpn" | "proton" | "protonvpn" | "nextcloud" | "localsend" => {
+            let name = if matches!(what, "vpn" | "proton") {
+                "protonvpn"
+            } else {
+                what
+            };
+            let c = Control::from_name(name).expect("a tray control");
+            if !c.installed() {
+                die!("{} is not installed", c.label());
+            }
+            mb_bar::controls::toggle(&bar, name);
+            name
+        }
+        _ => die!(
+            "toggle what? caffeine | wifi | bluetooth | tailscale | protonvpn | nextcloud | localsend | mute"
+        ),
     };
     note(format!("{what}: {}", state_of(what)));
     Ok(())
@@ -355,6 +371,112 @@ pub fn do_layout(args: &[&str]) -> R {
             };
             set_ovr(key, v)?;
             apply_layout()
+        }
+    }
+}
+
+// ---------------------------------------------------------------- tray: the icons the control box shows
+//
+// MINBAR_TRAY, a list of names; `minbar tray` overrides it in layout.env like
+// the layout keys, written in the bar's order, and dropped when it names the
+// same icons as the settings.
+
+/// The icons shown now: the override, else the settings.
+fn tray_now() -> Vec<String> {
+    mb_conf::parse_tray(&cur_val("MINBAR_TRAY"))
+}
+
+fn tray_same(a: &[String], b: &[String]) -> bool {
+    a.len() == b.len() && a.iter().all(|n| b.contains(n))
+}
+
+/// Write `names` (the known ones, in the bar's order) as the override.
+fn set_tray(names: &[String]) -> R {
+    let ordered: Vec<String> = TRAY
+        .iter()
+        .map(|c| c.name().to_string())
+        .filter(|n| names.contains(n))
+        .collect();
+    let base = mb_conf::parse_tray(&base_val("MINBAR_TRAY"));
+    if tray_same(&ordered, &base) {
+        rewrite_ovr("MINBAR_TRAY", None)
+    } else {
+        rewrite_ovr("MINBAR_TRAY", Some(&mb_conf::tray_text(&ordered)))
+    }
+}
+
+/// One row per icon, in the bar's order: shown or not, and whether this Mac
+/// has it.
+fn tray_rows() -> Vec<(Control, String)> {
+    let now = tray_now();
+    TRAY.iter()
+        .map(|&c| {
+            let mark = if now.iter().any(|n| n == c.name()) {
+                "[x]"
+            } else {
+                "[ ]"
+            };
+            let note = if c.installed() { "" } else { "  not installed" };
+            (
+                c,
+                format!("{mark} {:<22} {:<11}{note}", c.label(), c.name()),
+            )
+        })
+        .collect()
+}
+
+pub fn tray_show() -> String {
+    let mut s: String = tray_rows().into_iter().map(|(_, r)| r + "\n").collect();
+    if ovr_val("MINBAR_TRAY").is_empty() {
+        s += "from settings (MINBAR_TRAY)\n";
+    } else {
+        s += &format!(
+            "overridden (settings: {})\n",
+            mb_conf::tray_text(&mb_conf::parse_tray(&base_val("MINBAR_TRAY")))
+        );
+    }
+    s
+}
+
+fn apply_tray() -> R {
+    if daemon_pid().is_some() {
+        sb(&["--reload"])?;
+    }
+    print!("{}", tray_show());
+    Ok(())
+}
+
+pub fn do_tray(args: &[&str]) -> R {
+    let a1 = args.first().copied().unwrap_or("");
+    let a2 = args.get(1).copied().unwrap_or("toggle");
+    match a1 {
+        "" => {
+            print!("{}", tray_show());
+            Ok(())
+        }
+        "reset" => {
+            rewrite_ovr("MINBAR_TRAY", None)?;
+            apply_tray()
+        }
+        name => {
+            let Some(c) = Control::from_name(name) else {
+                let all: Vec<&str> = TRAY.iter().map(|c| c.name()).collect();
+                die!("tray: no icon '{name}' ({})", all.join(", "))
+            };
+            let mut now = tray_now();
+            let shown = now.iter().any(|n| n == c.name());
+            let show = match a2 {
+                "on" | "show" => true,
+                "off" | "hide" => false,
+                "toggle" => !shown,
+                _ => die!("tray {name} on|off|toggle"),
+            };
+            now.retain(|n| n != c.name());
+            if show {
+                now.push(c.name().to_string());
+            }
+            set_tray(&now)?;
+            apply_tray()
         }
     }
 }
@@ -605,16 +727,35 @@ pub fn do_status() -> R {
     print!("{}", indent(&layout_show()));
     println!();
     heading("Controls");
-    for (k, v) in [
+    let mut rows = vec![
         ("caffeine", state_of("caffeine")),
         ("wifi", state_of("wifi")),
         ("bluetooth", state_of("bluetooth")),
         ("tailscale", state_of("tailscale")),
-        ("volume", state_of("volume")),
-        ("mic/cam", mic_cam_now()),
-    ] {
+    ];
+    // Proton VPN, then the apps, when this Mac has them.
+    for c in std::iter::once(Control::ProtonVpn)
+        .chain(TRAY.into_iter().filter(|c| matches!(c, Control::App(_))))
+    {
+        if c.installed() {
+            rows.push((c.name(), state_of(c.name())));
+        }
+    }
+    rows.push(("volume", state_of("volume")));
+    rows.push(("mic/cam", mic_cam_now()));
+    for (k, v) in rows {
         println!("  {k:<10} {v}");
     }
+    let tray = tray_now();
+    println!(
+        "  {:<10} {}",
+        "tray",
+        if tray.is_empty() {
+            "no icons".to_string()
+        } else {
+            tray.join(", ")
+        }
+    );
     if s.raw("MINBAR_CLAWD") == Some("on") {
         println!();
         heading("clawd");
@@ -978,6 +1119,13 @@ fn menu_controls() -> R {
         if has("tailscale") {
             list.push(format!("{:<26} {}", "Tailscale", state_of("tailscale")));
         }
+        let extra: Vec<Control> = TRAY
+            .into_iter()
+            .filter(|c| matches!(c, Control::ProtonVpn | Control::App(_)) && c.installed())
+            .collect();
+        for c in &extra {
+            list.push(format!("{:<26} {}", c.label(), state_of(c.name())));
+        }
         list.push(format!(
             "{:<26} {}",
             "Sound: mute / unmute",
@@ -996,12 +1144,39 @@ fn menu_controls() -> R {
             action(&["toggle", "bluetooth"]);
         } else if choice.starts_with("Tailscale") {
             action(&["toggle", "tailscale"]);
+        } else if let Some(c) = extra.iter().find(|c| choice.starts_with(c.label())) {
+            action(&["toggle", c.name()]);
         } else if choice.starts_with("Sound: mute") {
             action(&["toggle", "mute"]);
         } else if choice.starts_with("Sound: set") {
             if let Ok(n) = prompt::ask("volume 0-100", "40") {
                 action(&["volume", &n]);
             }
+        }
+    }
+}
+
+/// Stays open and reloads on every pick, so each icon comes and goes on the
+/// bar as it is picked.
+fn menu_tray() -> R {
+    let mut at = 0usize;
+    loop {
+        let rows = tray_rows();
+        let mut list: Vec<String> = rows.iter().map(|(_, r)| r.clone()).collect();
+        list.push("reset to the settings".into());
+        let header = "tray icons — enter shows or hides one, the bar reloads; runtime only, minbar.conf stays the default  (esc: back)";
+        let selected = list.get(at.min(list.len() - 1)).cloned();
+        let opts = Choose {
+            height: Some(list.len()),
+            selected: selected.as_deref(),
+        };
+        let Ok(choice) = prompt::choose(header, &list, opts) else {
+            return Ok(());
+        };
+        at = list.iter().position(|r| *r == choice).unwrap_or(0);
+        match rows.get(at) {
+            Some((c, _)) => action_quiet(&["tray", c.name(), "toggle"]),
+            None => action_quiet(&["tray", "reset"]),
         }
     }
 }
@@ -1080,6 +1255,7 @@ pub fn menu() -> R {
             "Status",
             "Doctor",
             "Controls",
+            "Tray icons",
             "Layout",
             "Font size",
             "Workspaces",
@@ -1105,6 +1281,9 @@ pub fn menu() -> R {
             "Doctor" => paged("doctor"),
             "Controls" => {
                 let _ = menu_controls();
+            }
+            "Tray icons" => {
+                let _ = menu_tray();
             }
             "Layout" => {
                 let _ = menu_layout();

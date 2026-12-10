@@ -67,7 +67,7 @@ impl Daemon {
 
     /// The bell. A click marks everything seen, hides the count and types the
     /// Notification Center shortcut (a hidden menu bar leaves no other way in).
-    /// Otherwise: the count since the last click, 1-9, then "...".
+    /// Otherwise: the count since the last click, 1-99, then "...".
     pub(crate) fn on_notifications(&mut self, ev: &Event) {
         if ev.sender() == "mouse.clicked" {
             mark_seen();
@@ -79,7 +79,7 @@ impl Daemon {
         }
         self.spawn(unseen, |d, n| match n {
             0 => d.set("notifications", ["label.drawing=off"]),
-            1..=9 => d.set(
+            1..=99 => d.set(
                 "notifications",
                 ["label.drawing=on".to_string(), format!("label={n}")],
             ),
