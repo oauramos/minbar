@@ -229,7 +229,7 @@ dependencies = [
 
 [[package]]
 name = "mb-bar"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "libc",
@@ -243,7 +243,7 @@ dependencies = [
 
 [[package]]
 name = "mb-bench"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "libc",
  "sbar",
@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "mb-clawd"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "libc",
  "mb-conf",
@@ -262,14 +262,14 @@ dependencies = [
 
 [[package]]
 name = "mb-conf"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "mb-native"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "block2",
  "core-foundation-sys",
@@ -279,7 +279,7 @@ dependencies = [
 
 [[package]]
 name = "mb-render"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "block2",
  "core-foundation-sys",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "mb-sys"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "block2",
  "core-foundation",
@@ -317,7 +317,7 @@ dependencies = [
 
 [[package]]
 name = "mb-tools"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "serde_json",
 ]
@@ -330,7 +330,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "minbar"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "libc",
@@ -519,7 +519,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "sbar"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "serde_json",
 ]
