@@ -444,7 +444,7 @@ mod tests {
 
     #[test]
     fn parses_like_bash() {
-        std::env::set_var("HOME", "/Users/me");
+        std::env::set_var("HOME", "/home/me");
         let text = r#"
 # comment
 MINBAR_VARIANT=mini
@@ -459,7 +459,7 @@ not an assignment
         assert_eq!(v["MINBAR_VARIANT"], "mini");
         assert_eq!(v["MINBAR_FONT_SIZE"], "14");
         assert_eq!(v["MINBAR_SIGNING_IDENTITY"], "MinBar Code Signing");
-        assert_eq!(v["MINBAR_APP_DIR"], "/Users/me/Applications");
+        assert_eq!(v["MINBAR_APP_DIR"], "/home/me/Applications");
         assert_eq!(v["CLAWD_COLOR"], "ff00ff");
         assert_eq!(v["X"], "mini-y");
         assert_eq!(v.len(), 6);
