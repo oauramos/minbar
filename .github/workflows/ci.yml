@@ -5,11 +5,21 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to the same branch or PR replaces the run still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # In `nix develop`: the toolchain flake.lock pins, the one `make check` runs
+  # with locally, not whatever Rust the runner image has this week.
   check:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          determinate: false
       - name: Privacy check
         env:
           PATTERNS: ${{ secrets.PRIVACY_PATTERNS }}
@@ -17,12 +27,12 @@ jobs:
           if [ -n "$PATTERNS" ]; then printf '%s\n' "$PATTERNS" > .privacy-patterns; fi
           scripts/privacy-check.sh
       - name: Build (the executables and the fonts)
-        run: make
+        run: nix develop -c make
       - name: fmt, clippy, tests
-        run: make check
+        run: nix develop -c make check
       - name: Install layout
         run: |
-          make install PREFIX="$RUNNER_TEMP/minbar"
+          nix develop -c make install PREFIX="$RUNNER_TEMP/minbar"
           "$RUNNER_TEMP/minbar/bin/minbar" version
           "$RUNNER_TEMP/minbar/bin/minbar" help >/dev/null
 

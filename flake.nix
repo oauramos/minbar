@@ -36,6 +36,11 @@
             clippy
             rustfmt
           ];
+          # What the package links against (nix/package.nix), else -lz fails.
+          buildInputs = with pkgs; [
+            zlib
+            sqlite
+          ];
         };
       });
 
