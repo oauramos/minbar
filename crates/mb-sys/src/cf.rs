@@ -23,7 +23,12 @@ pub struct Owned(CFTypeRef);
 impl Owned {
     /// None for NULL, so a failed Copy reads as "absent".
     pub fn new(r: CFTypeRef) -> Option<Owned> {
-        (!r.is_null()).then_some(Owned(r))
+        // Not `then_some(Owned(r))`: it builds the Owned first and, for NULL, drops
+        // it, and CFRelease(NULL) kills the process.
+        if r.is_null() {
+            return None;
+        }
+        Some(Owned(r))
     }
 
     pub fn get(&self) -> CFTypeRef {
@@ -169,4 +174,14 @@ pub fn sysctl_u64(name: &str) -> Option<u64> {
         )
     };
     (rc == 0 && len == std::mem::size_of::<u64>()).then_some(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn null_is_none_and_never_released() {
+        assert!(Owned::new(std::ptr::null()).is_none());
+    }
 }
