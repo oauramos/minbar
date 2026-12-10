@@ -1,5 +1,5 @@
-# MinBar as a Nix package: the same `make install` Homebrew runs, with the
-# crates vendored from Cargo.lock. Private frameworks (SkyLight) are looked up
+# MinBar as a Nix package: the same `cargo xtask install` Homebrew runs, with
+# the crates vendored from Cargo.lock. Private frameworks (SkyLight) are looked up
 # at run time, so the macOS SDK is all the build links against.
 {
   lib,
@@ -52,10 +52,19 @@ stdenv.mkDerivation (finalAttrs: {
     sqlite
   ];
 
-  makeFlags = [
-    "PREFIX=${placeholder "out"}"
-    "SI_TARBALL=${finalAttrs.simpleIcons}"
-  ];
+  # cargo xtask (.cargo/config.toml, which cargoSetupHook appends its vendored
+  # sources to): the executables and the fonts, then the install layout.
+  buildPhase = ''
+    runHook preBuild
+    cargo xtask SI_TARBALL=${finalAttrs.simpleIcons}
+    runHook postBuild
+  '';
+
+  installPhase = ''
+    runHook preInstall
+    cargo xtask install PREFIX=$out SI_TARBALL=${finalAttrs.simpleIcons}
+    runHook postInstall
+  '';
 
   meta = {
     description = "A native macOS menu bar: app menus, workspaces, controls, a bell and clawd";

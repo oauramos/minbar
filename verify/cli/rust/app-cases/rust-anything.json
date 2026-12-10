@@ -2,7 +2,9 @@
   "schema": "rust-anything/app-cases@1",
   "name": "minbar",
   "run": [
-    "./run.sh",
+    "../../target/debug/xtask",
+    "verify-run",
+    "cli",
     "rust"
   ],
   "normalizers": {

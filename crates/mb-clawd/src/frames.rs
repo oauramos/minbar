@@ -1,4 +1,5 @@
-//! The sprite, recoloured per state: clawd/tools/gen-clawd.py, which the shell
+//! The sprite, recoloured per state: clawd/tools/gen-clawd.py of 0.2 (now
+//! `cargo xtask clawd-frames`, on this module), which the shell
 //! widget ran through python3 at load. Same art, same PNG (system zlib at
 //! level 9, as Python's zlib.compress(…, 9)), same cache dirs, so a cache the
 //! Python generator filled is reused as is and python3 is no longer needed.
@@ -104,8 +105,22 @@ pub fn shipped_dir(root: &Path) -> PathBuf {
     root.join("clawd/src/frames")
 }
 
+/// Every pose's name, in the order the shipped set lists them.
+pub const POSE_NAMES: [&str; 7] = [
+    "open",
+    "closed",
+    "dead",
+    "hammer-up",
+    "hammer-down",
+    "wait",
+    "sleep",
+];
+
+/// The sprite grid in cells: 18 columns by 6 rows.
+pub const GRID: (usize, usize) = (W_BITS, GRID_H);
+
 /// `RRGGBB` (a leading `#` allowed) as Python's hex_rgb read it.
-fn hex_rgb(s: &str) -> Option<[u8; 3]> {
+pub fn hex_rgb(s: &str) -> Option<[u8; 3]> {
     let s = s.trim_start_matches('#');
     let mut out = [0u8; 3];
     for (i, o) in out.iter_mut().enumerate() {
@@ -168,6 +183,42 @@ fn render(
     cell_w: usize,
     cell_h: usize,
 ) -> Vec<u8> {
+    let (w, h, px) = pixels(pose, color, dead_color, cell_w, cell_h);
+    png(w, h, &px)
+}
+
+/// One pose by name as straight RGBA, `(width, height, pixels)`; None for a
+/// name that is no pose.
+pub fn rgba(
+    name: &str,
+    color: [u8; 3],
+    dead_color: [u8; 3],
+    cell_w: usize,
+    cell_h: usize,
+) -> Option<(usize, usize, Vec<u8>)> {
+    let pose = POSES.iter().find(|p| p.name == name)?;
+    Some(pixels(pose, color, dead_color, cell_w, cell_h))
+}
+
+/// One pose by name as the PNG gen-clawd.py wrote.
+pub fn png_of(
+    name: &str,
+    color: [u8; 3],
+    dead_color: [u8; 3],
+    cell_w: usize,
+    cell_h: usize,
+) -> Option<Vec<u8>> {
+    let pose = POSES.iter().find(|p| p.name == name)?;
+    Some(render(pose, color, dead_color, cell_w, cell_h))
+}
+
+fn pixels(
+    pose: &Pose,
+    color: [u8; 3],
+    dead_color: [u8; 3],
+    cell_w: usize,
+    cell_h: usize,
+) -> (usize, usize, Vec<u8>) {
     let col = if pose.dead { dead_color } else { color };
     let (w, h) = (W_BITS * cell_w, GRID_H * cell_h);
     let mut px = vec![0u8; w * h * 4];
@@ -219,7 +270,7 @@ fn render(
             }
         }
     }
-    png(w, h, &px)
+    (w, h, px)
 }
 
 #[link(name = "z")]
@@ -265,7 +316,7 @@ fn chunk(out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]) {
 }
 
 /// An RGBA PNG, one filter-0 scanline per row, as gen-clawd.py wrote it.
-fn png(w: usize, h: usize, rgba: &[u8]) -> Vec<u8> {
+pub fn png(w: usize, h: usize, rgba: &[u8]) -> Vec<u8> {
     let mut raw = Vec::with_capacity(h * (w * 4 + 1));
     for y in 0..h {
         raw.push(0);

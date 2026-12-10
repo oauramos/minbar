@@ -27,7 +27,7 @@
         build = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
       });
 
-      # `nix develop`: the toolchain `make` and `make check` use.
+      # `nix develop`: the toolchain `cargo xtask` and `cargo xtask check` use.
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
           packages = with pkgs; [

@@ -15,7 +15,7 @@ SketchyBar's author, with Apple or with Anthropic.
 | the rest of `crates/` | original | GPL-3.0 |
 | `clawd/`, `crates/mb-clawd/` | formerly [sketchybar-clawd](https://github.com/oauramos/sketchybar-clawd), merged with its history | MIT ([clawd/LICENSE](clawd/LICENSE)) |
 | Simple Icons font (downloaded at build) | [simpleicons.org](https://simpleicons.org) | CC0-1.0; the logos stay trademarks of their owners |
-| `fonts/HackNerdFont-MinBar.ttf` | a subset of Hack Nerd Font (Nerd Fonts 3.5.1, Hack 3.003): ASCII, Latin-1 and the Material Design icons the bar draws (`scripts/hack-subset.sh`) | SIL OFL 1.1 (Nerd Fonts), MIT (Hack, with Bitstream Vera portions), Apache-2.0 (Material Design Icons): [fonts/LICENSE-HackNerdFont.md](fonts/LICENSE-HackNerdFont.md) |
+| `fonts/HackNerdFont-MinBar.ttf` | a subset of Hack Nerd Font (Nerd Fonts 3.5.1, Hack 3.003): ASCII, Latin-1 and the Material Design icons the bar draws (`cargo xtask font-subset`) | SIL OFL 1.1 (Nerd Fonts), MIT (Hack, with Bitstream Vera portions), Apache-2.0 (Material Design Icons): [fonts/LICENSE-HackNerdFont.md](fonts/LICENSE-HackNerdFont.md) |
 | SF Pro | not shipped: the bar's text is the system font, which is SF Pro | Apple's |
 
 Claude and Claude Code are trademarks of Anthropic. clawd is a fan-made pixel character for the bar.

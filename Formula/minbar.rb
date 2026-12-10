@@ -27,7 +27,7 @@ class Minbar < Formula
 
   def install
     resource("simple-icons-font").stage(buildpath/"si")
-    system "make", "install", "PREFIX=#{prefix}", "RUNTIME_PREFIX=#{opt_prefix}",
+    system "cargo", "xtask", "install", "PREFIX=#{prefix}", "RUNTIME_PREFIX=#{opt_prefix}",
            "SI_DIR=#{buildpath}/si"
   end
 

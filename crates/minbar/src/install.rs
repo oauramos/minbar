@@ -175,7 +175,7 @@ pub fn do_app(args: &[&str]) -> R {
     for (src, dst) in [("LICENSE", "LICENSE"), ("NOTICE.md", "NOTICE.md")] {
         let from = ctx().root.join(src);
         if !from.is_file() {
-            die!("{} missing (make install)", from.display());
+            die!("{} missing (cargo xtask install)", from.display());
         }
         io(
             std::fs::copy(&from, contents.join("Resources").join(dst)),
@@ -631,7 +631,7 @@ fn agents(verb: &str, hide: Option<bool>) -> R {
 
 // ---------------------------------------------------------------- fonts
 
-/// The fonts the bar needs that its install lacks (`make fonts` builds them).
+/// The fonts the bar needs that its install lacks (`cargo xtask fonts` builds them).
 pub fn fonts_missing() -> Vec<&'static str> {
     let have: Vec<String> = bundled_fonts()
         .iter()
@@ -903,7 +903,7 @@ pub fn do_setup(args: &[&str]) -> R {
     bar_bin()?;
     if !common::is_executable(&ctx().libexec.join("menus")) {
         die!(
-            "helpers missing in {} (make install)",
+            "helpers missing in {} (cargo xtask install)",
             ctx().libexec.display()
         );
     }

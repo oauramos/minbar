@@ -88,7 +88,7 @@ fn baked_prefix() -> Option<PathBuf> {
     if let Some(p) = option_env!("MINBAR_PREFIX_BAKED").filter(|p| !p.is_empty()) {
         return Some(PathBuf::from(p));
     }
-    // make install bakes the root as <prefix>/share/minbar.
+    // `cargo xtask install` bakes the root as <prefix>/share/minbar.
     let root = Path::new(option_env!("MINBAR_ROOT_BAKED").filter(|p| !p.is_empty())?);
     root.ends_with("share/minbar")
         .then(|| root.parent().and_then(Path::parent).map(Path::to_path_buf))?
@@ -125,7 +125,7 @@ fn libexec_dir() -> PathBuf {
 }
 
 /// The `minbar` Claude Code's hooks run: a path that outlives upgrades. The
-/// prefix `make install` baked (Homebrew's opt/, not the versioned Cellar),
+/// prefix `cargo xtask install` baked (Homebrew's opt/, not the versioned Cellar),
 /// else this executable as it was called.
 pub fn stable_minbar() -> PathBuf {
     if let Some(prefix) = baked_prefix() {
@@ -252,7 +252,7 @@ pub fn bar_bin() -> R<PathBuf> {
     match candidates.into_iter().find(|p| is_executable(p)) {
         Some(b) => Ok(b.canonicalize().unwrap_or(b)),
         None => die!(
-            "the bar (minbar-bar) is missing in {} (make install)",
+            "the bar (minbar-bar) is missing in {} (cargo xtask install)",
             ctx().libexec.display()
         ),
     }

@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # In `nix develop`: the toolchain flake.lock pins, the one `make check` runs
-  # with locally, not whatever Rust the runner image has this week.
+  # In `nix develop`: the toolchain flake.lock pins, the one `cargo xtask check`
+  # runs with locally, not whatever Rust the runner image has this week.
   check:
     runs-on: macos-latest
     steps:
@@ -25,14 +25,14 @@ jobs:
           PATTERNS: ${{ secrets.PRIVACY_PATTERNS }}
         run: |
           if [ -n "$PATTERNS" ]; then printf '%s\n' "$PATTERNS" > .privacy-patterns; fi
-          scripts/privacy-check.sh
+          nix develop -c cargo xtask privacy
       - name: Build (the executables and the fonts)
-        run: nix develop -c make
+        run: nix develop -c cargo xtask
       - name: fmt, clippy, tests
-        run: nix develop -c make check
+        run: nix develop -c cargo xtask check
       - name: Install layout
         run: |
-          nix develop -c make install PREFIX="$RUNNER_TEMP/minbar"
+          nix develop -c cargo xtask install PREFIX="$RUNNER_TEMP/minbar"
           "$RUNNER_TEMP/minbar/bin/minbar" version
           "$RUNNER_TEMP/minbar/bin/minbar" help >/dev/null
 

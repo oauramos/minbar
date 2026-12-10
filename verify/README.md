@@ -15,9 +15,11 @@ nothing reaches your settings, your agents or the running bar.
 font-size, workspaces count and rules, the error paths, the agents and hooks status, the passthrough…),
 with the files each one leaves in `$HOME` and the commands it sends to the bar.
 
-- `run.sh shell|rust ARGS…` runs one side. `launchctl` is a stub that knows no agent (no verb sees a
-  running bar, none reloads it). The bar is a recording: the shell's `sketchybar` is a stub writing one
-  JSON array per command into `home/bar.log`, the Rust side writes the same through `SBAR_RECORD`.
+- `xtask verify-run cli shell|rust ARGS…` runs one side (`crates/mb-tools/src/verify.rs`; it was
+  `run.sh`). `launchctl` is a stub that knows no agent (no verb sees a running bar, none reloads it).
+  The bar is a recording: the shell's `sketchybar` is a stub writing one JSON array per command into
+  `home/bar.log`, the Rust side writes the same through `SBAR_RECORD`. Both stubs are the xtask
+  executable itself, linked as `target/verify-stubs/{sketchybar,launchctl}`.
 - One normalizer: the usage's last line, which no longer points at `bar/config.sh` (not installed any
   more). Left out on purpose: `setup`, `app`, `uninstall`, `hotkey` and `permissions` (they touch
   `/Applications`, `defaults` or System Settings whatever `$HOME` is), and `font` (it copies a 1.4 MB
@@ -28,12 +30,13 @@ shell recording: the other 4 are the usage text, changed on purpose (the bar is 
 `minbar font` is gone with the fonts it installed).
 
 ```sh
-cargo build -p minbar
-rust-anything app replay verify/cli --build "./run.sh rust"            # 77/77
-# re-record from the shell CLI (a checkout of main):
-SHELL_MINBAR=~/src/minbar-main/bin/minbar rust-anything app record verify/cli \
+cargo build -p minbar -p mb-tools
+rust-anything app replay verify/cli --build "../../target/debug/xtask verify-run cli rust"   # 77/77
+# re-record from the shell CLI (a checkout of v0.2.2):
+SHELL_MINBAR=~/src/minbar-0.2.2/bin/minbar rust-anything app record verify/cli \
   --inputs verify/cli/cases.jsonl --fresh home --no-traps --timeout 20 --name minbar \
-  --normalize 'settings-line=Settings: ~/\.config/minbar/minbar\.conf \(.*\)\.' -- ./run.sh shell
+  --normalize 'settings-line=Settings: ~/\.config/minbar/minbar\.conf \(.*\)\.' \
+  -- ../../target/debug/xtask verify-run cli shell
 ```
 
 ## hook/
@@ -46,12 +49,29 @@ differ per session). Both sides trigger `claude_state` on the running bar (the s
 `sketchybar` whatever PATH says): that only makes it redraw.
 
 ```sh
-cargo build -p mb-clawd --bin minbar-clawd-hook
-rust-anything app replay verify/hook --build "./run.sh rust"           # 24/24
-SHELL_HOOK=~/src/minbar-main/clawd/src/clawd.hook.sh rust-anything app record verify/hook \
+cargo build -p mb-clawd --bin minbar-clawd-hook -p mb-tools
+rust-anything app replay verify/hook --build "../../target/debug/xtask verify-run hook rust" # 24/24
+SHELL_HOOK=~/src/minbar-0.2.2/clawd/src/clawd.hook.sh rust-anything app record verify/hook \
   --inputs verify/hook/cases.jsonl --fresh home --no-traps --timeout 20 --name clawd-hook \
-  --normalize 'owner=[0-9]+ [A-Z][a-z]{2}_[A-Z][a-z]{2}_+[0-9]+_[0-9:]+_[0-9]{4}_?' -- ./run.sh shell
+  --normalize 'owner=[0-9]+ [A-Z][a-z]{2}_[A-Z][a-z]{2}_+[0-9]+_[0-9:]+_[0-9]{4}_?' \
+  -- ../../target/debug/xtask verify-run hook shell
 ```
+
+## The scripts `cargo xtask` replaced
+
+0.3.0 still had a Makefile, four shell scripts and two Python tools; `crates/mb-tools` replaced them, and
+each was checked against the original at v0.3.0 (a checkout of the tag), on the same inputs:
+
+| Original | Now | How | Result |
+|---|---|---|---|
+| `verify/*/run.sh` and its stubs (one in Python) | `xtask verify-run` | the cases above replayed through it, Rust side and shell side (0.2.2's CLI and hook) | cli 77/77, hook 24/24; shell side: hook 24/24, cli 71/77, the six being the help text and the version, changed since 0.2.2 |
+| `clawd/tools/gen-clawd.py` | `xtask clawd-frames` | rust-anything, 15 cases: every option, `=` and abbreviated forms, one pose, odd sizes, eight-digit and `#` colours | 15/15: the same PNGs, byte for byte, and the same output |
+| `scripts/privacy-check.sh` | `xtask privacy` | rust-anything, 18 made-up repositories: every pattern, private patterns from the file and from `MINBAR_PRIVACY_PATTERNS`, binary, ignored, CRLF and single files, `\<word\>` | 18/18 |
+| `Makefile`: `install` | `xtask install` | rust-anything, 3 cases (Homebrew and Nix layouts, `EXTRA_PATH`, two installs over each other), both on the same tree; and a manifest of each tree (types, modes, links, hashes) | 3/3; the trees are the same but for `share/minbar/clawd/src/clawd.hook.sh`, a link to `libexec/minbar/clawd-hook` now (a script before) |
+| `Makefile`: `fonts` | `xtask fonts` | from nothing: the download, `shasum -c`, the unpacking, the glyph table | the same output and the same two files |
+| `scripts/hack-subset.sh` | `xtask font-subset` | both on the same Hack Nerd Font Regular | the same font, byte for byte, and the committed one; the same output |
+| `scripts/icon.sh` | `xtask icon` | both with the same `rsvg-convert` | the same `.icns`, byte for byte, and the committed one |
+| `clawd/tools/gen-readme-assets.py` | `xtask readme-assets` | pixel by pixel, with Pillow's drawing ported (its rounded rectangle and ellipse, alpha compositing, text blending); then with text drawing turned off on both sides | without text: `clawd.png`, `states.png` and all 18 GIF frames identical (before Pillow's 64-colour quantisation; Rust keeps every colour); the frame count and delays identical; with text: only glyph edges differ (FreeType hints them to the pixel grid, ab_glyph does not) |
 
 ## What is checked elsewhere
 

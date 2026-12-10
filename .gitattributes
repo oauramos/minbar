@@ -1,0 +1,3 @@
+# Homebrew wants its formula in Ruby; like nix/, it is packaging, not MinBar's
+# code, so it stays out of the repository's language count.
+Formula/*.rb linguist-detectable=false

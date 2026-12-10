@@ -2,7 +2,9 @@
   "schema": "rust-anything/app-cases@1",
   "name": "clawd-hook",
   "run": [
-    "./run.sh",
+    "../../target/debug/xtask",
+    "verify-run",
+    "hook",
     "shell"
   ],
   "normalizers": {

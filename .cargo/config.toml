@@ -1,0 +1,4 @@
+# `cargo xtask <task>`: MinBar's build, install and maintenance tasks, in Rust
+# (crates/mb-tools). `cargo xtask help` lists them.
+[alias]
+xtask = "run --quiet --locked -p mb-tools --bin xtask --"
