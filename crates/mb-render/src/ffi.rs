@@ -216,7 +216,12 @@ pub struct Cf(CFTypeRef);
 
 impl Cf {
     pub fn owned(r: CFTypeRef) -> Option<Cf> {
-        (!r.is_null()).then_some(Cf(r))
+        // Not `then_some(Cf(r))`: it builds the Cf first and, for NULL, drops
+        // it, and CFRelease(NULL) kills the process.
+        if r.is_null() {
+            return None;
+        }
+        Some(Cf(r))
     }
 
     pub fn ptr(&self) -> CFTypeRef {
@@ -379,4 +384,14 @@ pub fn rect_contains(r: CGRect, p: CGPoint) -> bool {
         && p.x < r.origin.x + r.size.width
         && p.y >= r.origin.y
         && p.y < r.origin.y + r.size.height
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn null_is_none_and_never_released() {
+        assert!(Cf::owned(std::ptr::null()).is_none());
+    }
 }

@@ -124,3 +124,17 @@ pub(crate) fn perform(element: &Cf, action: &str) -> AXError {
     // SAFETY: element is a live AXUIElement and name a CFString.
     unsafe { AXUIElementPerformAction(element.as_ptr(), name.as_ptr() as CFStringRef) }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a front app that just quit, hangs or has no menu bar answers: an
+    /// error and no value.
+    #[test]
+    fn a_failed_read_is_none() {
+        // SAFETY: a +1 element; no process has this pid, so every read fails.
+        let app = Cf::owned(unsafe { AXUIElementCreateApplication(i32::MAX) }).unwrap();
+        assert!(copy_attr(&app, "AXMenuBar").is_none());
+    }
+}

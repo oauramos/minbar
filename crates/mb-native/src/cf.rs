@@ -13,7 +13,12 @@ pub struct Cf(CFTypeRef);
 impl Cf {
     /// Take ownership of a +1 reference; None for NULL.
     pub fn owned(r: CFTypeRef) -> Option<Cf> {
-        (!r.is_null()).then_some(Cf(r))
+        // Not `then_some(Cf(r))`: it builds the Cf first and, for NULL, drops
+        // it, and CFRelease(NULL) kills the process.
+        if r.is_null() {
+            return None;
+        }
+        Some(Cf(r))
     }
 
     /// Retain a borrowed reference (Get rule) so it outlives its container.
@@ -86,5 +91,16 @@ pub fn to_string(r: CFTypeRef) -> Option<String> {
         let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
         buf.truncate(end);
         Some(String::from_utf8_lossy(&buf).into_owned())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn null_is_none_and_never_released() {
+        assert!(Cf::owned(std::ptr::null()).is_none());
+        assert!(Cf::retained(std::ptr::null()).is_none());
     }
 }
