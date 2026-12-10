@@ -1,8 +1,13 @@
-//! The control box (plugins/tray.sh and its five controls): caffeine,
-//! tailscale, bluetooth, wifi and the wired link. One contract for all: a
-//! right click opens a menu under the icon, On / Off / Settings (tailscale:
-//! the admin console), the current state ticked; a left click does nothing.
-//! Each control is is_on / turn / settings / render, as in the shell.
+//! The control box (plugins/tray.sh and its controls): caffeine, the VPNs
+//! (Tailscale, Proton VPN), bluetooth, wifi, the wired link, and apps whose
+//! own menu bar icon the hidden macOS menu bar keeps out of sight (Nextcloud,
+//! LocalSend). One contract for all: a right click opens a menu under the
+//! icon, On / Off / Settings (tailscale: the admin console; an app: its
+//! window), the current state ticked; a left click does nothing. Each control
+//! is is_on / turn / settings / render, as in the shell.
+//!
+//! [`TRAY`] lists them in the bar's order; `MINBAR_TRAY` (and `minbar tray`)
+//! picks the ones shown.
 
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -13,42 +18,120 @@ use sbar::{Bar, Batch, Event};
 use crate::daemon::Daemon;
 use crate::popup::RowAction;
 
+/// An app the tray switches: on while it runs, started in the background,
+/// asked to quit, its window opened by Settings.
+#[derive(Debug, PartialEq, Eq)]
+pub struct App {
+    /// The bar item and `MINBAR_TRAY` name.
+    pub name: &'static str,
+    pub label: &'static str,
+    pub bundle_id: &'static str,
+    /// Its Simple Icons glyph.
+    pub slug: &'static str,
+}
+
+/// File sync and nearby sharing: services one keeps running or not. Apps
+/// that run a system service of their own (RustDesk) are left out: quitting
+/// the app would not stop it.
+pub const APPS: [App; 2] = [
+    App {
+        name: "nextcloud",
+        label: "Nextcloud",
+        bundle_id: "com.nextcloud.desktopclient",
+        slug: "nextcloud",
+    },
+    App {
+        name: "localsend",
+        label: "LocalSend",
+        bundle_id: "org.localsend.localsendApp",
+        slug: "localsend",
+    },
+];
+
+/// Proton VPN's app, and the provider of its VPN configuration.
+const PROTON: &str = "ch.protonvpn.mac";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Control {
+pub enum Control {
     Connection,
     Wifi,
     Bluetooth,
     Caffeine,
     Tailscale,
+    ProtonVpn,
+    App(&'static App),
 }
+
+/// Every tray icon, left to right on the bar.
+pub const TRAY: [Control; 8] = [
+    Control::App(&APPS[0]),
+    Control::App(&APPS[1]),
+    Control::Caffeine,
+    Control::ProtonVpn,
+    Control::Tailscale,
+    Control::Bluetooth,
+    Control::Wifi,
+    Control::Connection,
+];
 
 /// caffeine.sh's own process: the toggle only ever stops this one.
 const OURS: &str = "caffeinate -disu";
 
 impl Control {
-    pub(crate) fn from_name(item: &str) -> Option<Control> {
-        Some(match item {
-            "connection" => Control::Connection,
-            "wifi" => Control::Wifi,
-            "bluetooth" => Control::Bluetooth,
-            "caffeine" => Control::Caffeine,
-            "tailscale" => Control::Tailscale,
-            _ => return None,
-        })
+    pub fn from_name(item: &str) -> Option<Control> {
+        TRAY.into_iter().find(|c| c.name() == item)
     }
 
-    pub(crate) fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Control::Connection => "connection",
             Control::Wifi => "wifi",
             Control::Bluetooth => "bluetooth",
             Control::Caffeine => "caffeine",
             Control::Tailscale => "tailscale",
+            Control::ProtonVpn => "protonvpn",
+            Control::App(a) => a.name,
+        }
+    }
+
+    /// What `minbar tray` calls it.
+    pub fn label(self) -> &'static str {
+        match self {
+            Control::Connection => "Wired network",
+            Control::Wifi => "Wi-Fi",
+            Control::Bluetooth => "Bluetooth",
+            Control::Caffeine => "Caffeine (keep awake)",
+            Control::Tailscale => "Tailscale",
+            Control::ProtonVpn => "Proton VPN",
+            Control::App(a) => a.label,
+        }
+    }
+
+    /// A brand drawn from Simple Icons, not a Nerd Font glyph.
+    pub fn slug(self) -> Option<&'static str> {
+        match self {
+            Control::Tailscale => Some("tailscale"),
+            Control::ProtonVpn => Some("protonvpn"),
+            Control::App(a) => Some(a.slug),
+            _ => None,
+        }
+    }
+
+    /// Can it show on this Mac: the tool or the app is there. The wired link
+    /// hides itself without a wired port. May block briefly (Launch Services).
+    pub fn installed(self) -> bool {
+        match self {
+            Control::Tailscale => mb_sys::procs::has_command("tailscale"),
+            Control::ProtonVpn => {
+                mb_sys::apps::installed(PROTON) || mb_sys::vpn::service(PROTON).is_some()
+            }
+            Control::App(a) => mb_sys::apps::installed(a.bundle_id),
+            _ => true,
         }
     }
 
     /// Is it on? May block (tailscale runs its CLI): off the daemon's loop.
-    pub(crate) fn is_on(self) -> bool {
+    pub fn is_on(self) -> bool {
         match self {
             // On while any wired service is enabled.
             Control::Connection => wired_services().iter().any(|(on, _)| *on),
@@ -58,6 +141,8 @@ impl Control {
             Control::Bluetooth => bluetooth_on(),
             Control::Caffeine => !mb_sys::procs::pids_with_cmdline(OURS).is_empty(),
             Control::Tailscale => mb_sys::tailscale::running() == Some(true),
+            Control::ProtonVpn => mb_sys::vpn::connected(PROTON) == Some(true),
+            Control::App(a) => mb_sys::apps::running(a.bundle_id),
         }
     }
 
@@ -108,6 +193,20 @@ impl Control {
             Control::Tailscale => {
                 mb_sys::tailscale::set(on);
             }
+            // Without its VPN configuration (never connected on this Mac) the
+            // app has to make it: open it.
+            Control::ProtonVpn => {
+                if !mb_sys::vpn::set(PROTON, on) && on {
+                    mb_sys::apps::show(PROTON);
+                }
+            }
+            Control::App(a) => {
+                if on {
+                    mb_sys::apps::launch(a.bundle_id);
+                } else {
+                    mb_sys::apps::quit(a.bundle_id);
+                }
+            }
         }
     }
 
@@ -118,6 +217,14 @@ impl Control {
             Control::Bluetooth => "x-apple.systempreferences:com.apple.BluetoothSettings",
             Control::Caffeine => "x-apple.systempreferences:com.apple.Battery-Settings.extension",
             Control::Tailscale => "https://login.tailscale.com/admin/machines",
+            Control::ProtonVpn => {
+                mb_sys::apps::show(PROTON);
+                return;
+            }
+            Control::App(a) => {
+                mb_sys::apps::show(a.bundle_id);
+                return;
+            }
         });
     }
 
@@ -197,7 +304,7 @@ impl Control {
                     b.set(n, props!["icon=󰛊", format!("icon.color={MUTED}")]);
                 }
             }
-            Control::Tailscale => {
+            Control::Tailscale | Control::ProtonVpn | Control::App(_) => {
                 let c = if self.is_on() { FG } else { MUTED };
                 b.set(n, props![format!("icon.color={c}")]);
             }
@@ -293,6 +400,12 @@ pub fn state(item: &str) -> String {
             }
             mb_sys::tailscale::backend_state().unwrap_or_else(|| "unknown".into())
         }
+        "protonvpn" => {
+            if !Control::ProtonVpn.installed() {
+                return "not installed".into();
+            }
+            mb_sys::vpn::status(PROTON).unwrap_or_else(|| "not set up (open the app once)".into())
+        }
         "mute" | "volume" => {
             let v = mb_sys::audio::output_volume()
                 .map(|v| v.to_string())
@@ -303,7 +416,11 @@ pub fn state(item: &str) -> String {
                 format!("{v}%")
             }
         }
-        _ => String::new(),
+        n => match Control::from_name(n) {
+            Some(c @ Control::App(_)) if !c.installed() => "not installed".into(),
+            Some(c @ Control::App(_)) => (if c.is_on() { "running" } else { "not running" }).into(),
+            _ => String::new(),
+        },
     }
 }
 

@@ -46,6 +46,9 @@ pub struct Settings {
     pub workspaces: String,
     /// `MINBAR_WORKSPACE_COUNT`, resolved: empty means 5 on mini, 8 on classic.
     pub workspace_count: u32,
+    /// `MINBAR_TRAY`: the tray icons shown, by item name (the bar keeps its
+    /// own order; one not installed is skipped).
+    pub tray: Vec<String>,
     pub clawd: bool,
     pub nc_key: String,
     pub nc_mods: String,
@@ -65,6 +68,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("MINBAR_SHOW_WIFI_NAME", "0"),
     ("MINBAR_WORKSPACES", "auto"),
     ("MINBAR_WORKSPACE_COUNT", ""),
+    ("MINBAR_TRAY", DEFAULT_TRAY),
     ("MINBAR_CLAWD", "on"),
     ("MINBAR_NC_KEY", "45"),
     ("MINBAR_NC_MODS", "ctrl,alt,cmd"),
@@ -72,6 +76,9 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("MINBAR_APP_DIR", ""),
     ("MINBAR_SIGNING_IDENTITY", "MinBar Code Signing"),
 ];
+
+/// The tray icons shown when the settings name none.
+pub const DEFAULT_TRAY: &str = "connection,wifi,bluetooth,tailscale,protonvpn,caffeine";
 
 /// The keys `layout.env` may override.
 pub const OVERRIDE_KEYS: &[&str] = &[
@@ -81,7 +88,37 @@ pub const OVERRIDE_KEYS: &[&str] = &[
     "MINBAR_SHOW_WIFI_NAME",
     "MINBAR_WORKSPACE_COUNT",
     "MINBAR_FONT_SIZE",
+    "MINBAR_TRAY",
 ];
+
+/// `MINBAR_TRAY`'s names: a comma or space list, `none` for no icon at
+/// all. Lower case, each once, anything but a plain name skipped.
+pub fn parse_tray(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for w in text.split([',', ' ', '\t']) {
+        let w = w.trim().to_ascii_lowercase();
+        if w.is_empty()
+            || w == "none"
+            || !w
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            || out.contains(&w)
+        {
+            continue;
+        }
+        out.push(w);
+    }
+    out
+}
+
+/// The list as `MINBAR_TRAY` writes it: names joined by commas, `none` when empty.
+pub fn tray_text(names: &[String]) -> String {
+    if names.is_empty() {
+        "none".into()
+    } else {
+        names.join(",")
+    }
+}
 
 impl Settings {
     /// Defaults, minbar.conf, then layout.env (unless `MINBAR_NO_OVERRIDES=1`).
@@ -146,6 +183,7 @@ impl Settings {
             show_wifi_name: get("MINBAR_SHOW_WIFI_NAME") != "0",
             workspaces: get("MINBAR_WORKSPACES"),
             workspace_count,
+            tray: parse_tray(&get("MINBAR_TRAY")),
             clawd: get("MINBAR_CLAWD") == "on",
             nc_key: get("MINBAR_NC_KEY"),
             nc_mods: get("MINBAR_NC_MODS"),
@@ -227,6 +265,9 @@ pub fn apply_overrides(raw: &mut BTreeMap<String, String>, text: &str) {
             "MINBAR_WORKSPACE_COUNT"
                 if matches!(v.parse::<u32>(), Ok(1..=20)) && !v.starts_with('0') =>
             {
+                raw.insert(k.to_string(), v.to_string());
+            }
+            "MINBAR_TRAY" if !v.is_empty() => {
                 raw.insert(k.to_string(), v.to_string());
             }
             _ => {}
@@ -476,6 +517,25 @@ not an assignment
         assert_eq!(raw["MINBAR_VARIANT"], "mini");
         apply_overrides(&mut raw, "MINBAR_WORKSPACE_COUNT=12\n");
         assert_eq!(raw["MINBAR_WORKSPACE_COUNT"], "12");
+        apply_overrides(&mut raw, "MINBAR_TRAY=wifi,nextcloud\n");
+        assert_eq!(raw["MINBAR_TRAY"], "wifi,nextcloud");
+    }
+
+    #[test]
+    fn tray_lists() {
+        assert_eq!(
+            parse_tray("wifi, Bluetooth wifi,,x/y"),
+            ["wifi", "bluetooth"]
+        );
+        assert!(parse_tray("none").is_empty());
+        assert!(parse_tray("").is_empty());
+        assert_eq!(tray_text(&[]), "none");
+        assert_eq!(tray_text(&parse_tray("a,b")), "a,b");
+        let s = Settings::from_raw(BTreeMap::new());
+        assert!(s.tray.is_empty());
+        let mut raw: BTreeMap<String, String> = BTreeMap::new();
+        raw.insert("MINBAR_TRAY".into(), DEFAULT_TRAY.into());
+        assert_eq!(Settings::from_raw(raw).tray.len(), 6);
     }
 
     #[test]

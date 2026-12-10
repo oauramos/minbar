@@ -13,6 +13,8 @@ use mb_conf::theme::*;
 use mb_conf::{Settings, Theme};
 use sbar::Batch;
 
+use crate::controls::Control;
+
 /// What the layout depends on besides the settings: probed once per load.
 pub struct Env<'a> {
     pub settings: &'a Settings,
@@ -22,8 +24,38 @@ pub struct Env<'a> {
     pub helper: &'a str,
     pub has_aerospace: bool,
     pub has_battery: bool,
-    pub has_tailscale: bool,
-    pub tailscale_glyph: String,
+    /// The tray icons to draw, left to right: the ones `MINBAR_TRAY` names
+    /// that this Mac has.
+    pub tray: Vec<TrayIcon>,
+}
+
+pub struct TrayIcon {
+    pub control: Control,
+    /// Its Simple Icons glyph; empty for the Nerd Font ones, or a brand the
+    /// glyph table lacks (then its initial is drawn).
+    pub glyph: String,
+}
+
+/// The tray icons `settings` asks for, in the bar's order, kept when
+/// `installed` says this Mac has them; brands get their glyph from `root`'s
+/// table.
+pub fn tray_icons(
+    settings: &Settings,
+    root: &Path,
+    installed: impl Fn(Control) -> bool,
+) -> Vec<TrayIcon> {
+    crate::controls::TRAY
+        .into_iter()
+        .filter(|c| settings.tray.iter().any(|n| n == c.name()))
+        .filter(|&c| installed(c))
+        .map(|control| TrayIcon {
+            control,
+            glyph: control
+                .slug()
+                .and_then(|slug| mb_conf::si_glyph(root, slug))
+                .unwrap_or_default(),
+        })
+        .collect()
 }
 
 /// Polling periods, per variant. mini is the laptop bar: CPU and NET every 5 s
@@ -399,73 +431,78 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
     b.add_item("sep.r1", "right")
         .set("sep.r1", st.spacer.clone());
 
-    // Control cluster: caffeine | tailscale | bluetooth | wifi | conn, added
-    // right to left. connection is the wired link, polled: unplugging fires no
-    // event.
-    let mut conn = st.iconbtn.clone();
-    conn.extend([
-        kv("update_freq", freqs.wired),
-        kv("icon", "󰒍"),
-        kv("icon.color", FG),
-        kv("label.drawing", "off"),
-    ]);
-    let mut wifi = st.iconbtn.clone();
-    wifi.extend([
-        kv("update_freq", 15),
-        kv("icon", "󰖩"),
-        kv("icon.color", FG),
-        kv("label.drawing", "off"),
-        kv("label.padding_left", 8),
-        kv("label.padding_right", 0),
-    ]);
-    let mut bt = st.iconbtn.clone();
-    bt.extend([
-        kv("update_freq", 180),
-        kv("icon", "󰂯"),
-        kv("icon.color", FG),
-        kv("label.drawing", "off"),
-    ]);
-    b.add_item("connection", "right")
-        .set("connection", conn)
-        .subscribe("connection", ["wifi_change"])
-        .add_item("wifi", "right")
-        .set("wifi", wifi)
-        .subscribe("wifi", ["wifi_change"])
-        .add_item("bluetooth", "right")
-        .set("bluetooth", bt);
-    if env.has_tailscale {
-        let mut ts = st.iconbtn.clone();
-        ts.extend([
-            kv("update_freq", 30),
-            kv("label.drawing", "off"),
-            kv("icon.font", &t.font_brand),
-            kv("icon.y_offset", 0),
-            kv("icon", &env.tailscale_glyph),
-            kv("icon.color", MUTED),
-        ]);
-        b.add_item("tailscale", "right").set("tailscale", ts);
-    }
-    let mut caf = st.iconbtn.clone();
-    caf.extend([kv("update_freq", 30), kv("label.drawing", "off")]);
-    b.add_item("caffeine", "right").set("caffeine", caf);
-    let mut controls = vec!["connection", "wifi", "bluetooth", "caffeine"];
-    if env.has_tailscale {
-        controls.push("tailscale");
-    }
-    for c in &controls {
-        st.control(&mut b, c);
-    }
-    st.boxed(
-        &mut b,
-        "control_box",
-        "right",
-        "caffeine",
-        "connection",
-        &controls,
-    );
+    // Control cluster: the tray icons MINBAR_TRAY shows, in TRAY's order,
+    // added right to left. connection is the wired link, polled: unplugging
+    // fires no event. Brands (the VPNs, the apps) are Simple Icons glyphs,
+    // grey while off; the daemon colours them.
+    if !env.tray.is_empty() {
+        for icon in env.tray.iter().rev() {
+            let name = icon.control.name();
+            let mut props = st.iconbtn.clone();
+            match icon.control {
+                Control::Connection => props.extend([
+                    kv("update_freq", freqs.wired),
+                    kv("icon", "󰒍"),
+                    kv("icon.color", FG),
+                    kv("label.drawing", "off"),
+                ]),
+                Control::Wifi => props.extend([
+                    kv("update_freq", 15),
+                    kv("icon", "󰖩"),
+                    kv("icon.color", FG),
+                    kv("label.drawing", "off"),
+                    kv("label.padding_left", 8),
+                    kv("label.padding_right", 0),
+                ]),
+                Control::Bluetooth => props.extend([
+                    kv("update_freq", 180),
+                    kv("icon", "󰂯"),
+                    kv("icon.color", FG),
+                    kv("label.drawing", "off"),
+                ]),
+                Control::Caffeine => {
+                    props.extend([kv("update_freq", 30), kv("label.drawing", "off")])
+                }
+                Control::Tailscale | Control::ProtonVpn | Control::App(_) => {
+                    props.extend([kv("update_freq", 30), kv("label.drawing", "off")]);
+                    if icon.glyph.is_empty() {
+                        let initial: String = icon.control.label().chars().take(1).collect();
+                        props.extend([
+                            kv("icon.font", &t.font_text),
+                            kv("icon.y_offset", 0),
+                            kv("icon", initial),
+                        ]);
+                    } else {
+                        props.extend([
+                            kv("icon.font", &t.font_brand),
+                            kv("icon.y_offset", 0),
+                            kv("icon", &icon.glyph),
+                        ]);
+                    }
+                    props.push(kv("icon.color", MUTED));
+                }
+            }
+            b.add_item(name, "right").set(name, props);
+            if matches!(icon.control, Control::Connection | Control::Wifi) {
+                b.subscribe(name, ["wifi_change"]);
+            }
+        }
+        let names: Vec<&str> = env.tray.iter().map(|i| i.control.name()).collect();
+        for c in &names {
+            st.control(&mut b, c);
+        }
+        st.boxed(
+            &mut b,
+            "control_box",
+            "right",
+            names[0],
+            names[names.len() - 1],
+            &names,
+        );
 
-    b.add_item("sep.rbell", "right")
-        .set("sep.rbell", st.spacer.clone());
+        b.add_item("sep.rbell", "right")
+            .set("sep.rbell", st.spacer.clone());
+    }
 
     // The bell: toggles Notification Center and counts what arrived since the
     // last click. Polled: usernoted fires no event.

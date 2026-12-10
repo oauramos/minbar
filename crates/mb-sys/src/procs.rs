@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 /// PIDs whose full command line is exactly `cmdline`, args joined by single
 /// spaces (`pgrep -xf` with a literal pattern). Other users' arguments are
 /// unreadable without root, as for pgrep, so only our own processes match.
-pub fn pids_with_cmdline(cmdline: &str) -> Vec<i32> {
+/// Every pid on the system but this process's.
+pub fn all_pids() -> Vec<i32> {
     let mut pids = vec![0 as libc::c_int; 4096];
     loop {
         let size = (pids.len() * std::mem::size_of::<libc::c_int>()) as libc::c_int;
@@ -26,9 +27,28 @@ pub fn pids_with_cmdline(cmdline: &str) -> Vec<i32> {
     }
     // SAFETY: getpid has no preconditions.
     let me = unsafe { libc::getpid() };
+    pids.retain(|&p| p > 0 && p != me);
+    pids
+}
+
+/// The path of `pid`'s executable.
+pub fn exe_of(pid: i32) -> Option<std::path::PathBuf> {
+    let mut buf = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    // SAFETY: buf is as large as proc_pidpath may write.
+    let n = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
+    if n <= 0 {
+        return None;
+    }
+    buf.truncate(n as usize);
+    Some(std::path::PathBuf::from(
+        String::from_utf8_lossy(&buf).into_owned(),
+    ))
+}
+
+pub fn pids_with_cmdline(cmdline: &str) -> Vec<i32> {
     let mut buf = vec![0u8; argmax()];
-    pids.into_iter()
-        .filter(|&p| p > 0 && p != me)
+    all_pids()
+        .into_iter()
         .filter(|&p| cmdline_of(p, &mut buf).is_some_and(|c| c == cmdline))
         .collect()
 }

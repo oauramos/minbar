@@ -44,6 +44,7 @@ let
     MINBAR_WORKSPACE_COUNT=${
       lib.optionalString (cfg.workspaces.count != null) (toString cfg.workspaces.count)
     }
+    MINBAR_TRAY=${if cfg.tray == [ ] then "none" else lib.concatStringsSep "," cfg.tray}
     MINBAR_CLAWD=${if cfg.clawd.enable then "on" else "off"}
     MINBAR_NC_KEY=${toString cfg.notificationCenter.key}
     MINBAR_NC_MODS=${cfg.notificationCenter.mods}
@@ -129,6 +130,34 @@ in
       type = types.bool;
       default = false;
       description = "The SSID next to the Wi-Fi glyph.";
+    };
+    tray = mkOption {
+      type = types.listOf (
+        types.enum [
+          "nextcloud"
+          "localsend"
+          "caffeine"
+          "protonvpn"
+          "tailscale"
+          "bluetooth"
+          "wifi"
+          "connection"
+        ]
+      );
+      default = [
+        "connection"
+        "wifi"
+        "bluetooth"
+        "tailscale"
+        "protonvpn"
+        "caffeine"
+      ];
+      example = [
+        "wifi"
+        "bluetooth"
+        "nextcloud"
+      ];
+      description = "The tray icons shown (in the bar's own order; one whose app or tool is missing is skipped). `minbar tray` overrides it at runtime.";
     };
     workspaces = {
       enable = mkOption {

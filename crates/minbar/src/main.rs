@@ -32,7 +32,8 @@ The running bar
   minbar                              interactive menu
   minbar status | doctor
   minbar reload | restart | hide | show
-  minbar toggle <caffeine|wifi|bluetooth|tailscale|mute>
+  minbar toggle <caffeine|wifi|bluetooth|tailscale|protonvpn|nextcloud|localsend|mute>
+  minbar tray [<icon> on|off|toggle | reset]   which icons the tray shows (no argument: the list)
   minbar volume <0-100>
   minbar font-size [10-16 | + | - | reset]   every text on the bar, and its icons
   minbar layout [variant <classic|mini|toggle> | <stats|net|wifi-name> <on|off|toggle> | reset]
@@ -132,6 +133,7 @@ fn verbs(verb: &str, rest: &[String]) -> R {
         "toggle" => tui::do_toggle(arg(0)),
         "volume" | "vol" => tui::do_volume(arg(0)),
         "layout" => tui::do_layout(&r),
+        "tray" => tui::do_tray(&r),
         "font-size" | "fontsize" => {
             let mut a = vec!["font-size"];
             a.extend(&r);

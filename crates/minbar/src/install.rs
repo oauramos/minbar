@@ -822,6 +822,7 @@ const CONF_KEYS: &str = "\
 # MINBAR_SHOW_WIFI_NAME=0      # SSID next to the Wi-Fi glyph
 # MINBAR_WORKSPACES=auto       # auto: AeroSpace workspaces when `aerospace` is installed | off
 # MINBAR_WORKSPACE_COUNT=      # empty: 5 on mini, 8 on classic
+# MINBAR_TRAY=connection,wifi,bluetooth,tailscale,protonvpn,caffeine  # tray icons (also nextcloud, localsend; none: no box); `minbar tray`
 # MINBAR_CLAWD=on              # clawd, one pixel Claude Code mascot per session | off
 # MINBAR_NC_KEY=45             # the bell types this Notification Center shortcut: N
 # MINBAR_NC_MODS=ctrl,alt,cmd  #   with these modifiers (`minbar setup` assigns the same one)

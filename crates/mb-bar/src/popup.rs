@@ -48,13 +48,11 @@ pub(crate) enum RowAction {
     Inert,
 }
 
-pub(crate) const CONTROLS: [&str; 5] = ["connection", "wifi", "bluetooth", "caffeine", "tailscale"];
-
 /// The menu an item belongs to: a control and its rows; the workspace pills,
 /// their menu's rows and the bar-wide watcher; the mic/camera items and rows.
 pub(crate) fn group_of(item: &str) -> Option<String> {
     let base = item.split(".row.").next().unwrap_or(item);
-    if CONTROLS.contains(&base) {
+    if crate::controls::Control::from_name(base).is_some() {
         return Some(base.to_string());
     }
     if item.starts_with("space.") || item.starts_with("wsmenu.") || item == "ws_menu" {
@@ -183,6 +181,8 @@ mod tests {
     fn groups() {
         assert_eq!(group_of("wifi").as_deref(), Some("wifi"));
         assert_eq!(group_of("wifi.row.2").as_deref(), Some("wifi"));
+        assert_eq!(group_of("protonvpn.row.1").as_deref(), Some("protonvpn"));
+        assert_eq!(group_of("nextcloud").as_deref(), Some("nextcloud"));
         assert_eq!(group_of("space.3").as_deref(), Some("workspace"));
         assert_eq!(group_of("wsmenu.1").as_deref(), Some("workspace"));
         assert_eq!(group_of("ws_menu").as_deref(), Some("workspace"));

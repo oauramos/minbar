@@ -75,3 +75,5 @@
 {"name": "passthrough --query bar", "args": ["--query", "bar"], "stdin": "", "env": {}, "files": {}}
 {"name": "passthrough --set", "args": ["--set", "cpu", "label=x"], "stdin": "", "env": {}, "files": {}}
 {"name": "agents remove (nothing installed)", "args": ["agents", "remove"], "stdin": "", "env": {}, "files": {}}
+{"name": "tray unknown icon", "args": ["tray", "bogus"], "stdin": "", "env": {}, "files": {}}
+{"name": "tray bad verb", "args": ["tray", "wifi", "maybe"], "stdin": "", "env": {}, "files": {}}

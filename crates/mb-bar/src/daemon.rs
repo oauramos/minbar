@@ -255,9 +255,6 @@ impl Daemon {
             "cpu" | "ram" | "disk" | "network" => self.on_stat(&name),
             "clock" => self.on_clock(),
             "battery" => self.on_battery(),
-            "connection" | "wifi" | "bluetooth" | "caffeine" | "tailscale" => {
-                self.on_control(&name, ev)
-            }
             "notifications" => self.on_notifications(ev),
             "volume" => self.on_volume(ev),
             "mic_cam.1" | "mic_cam.2" => self.on_mic_cam(&name, ev),
@@ -270,6 +267,7 @@ impl Daemon {
                 }
             }
             n if n.starts_with("space.") => self.on_space(&name, ev),
+            n if crate::controls::Control::from_name(n).is_some() => self.on_control(&name, ev),
             _ => {}
         }
     }

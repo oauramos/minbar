@@ -29,7 +29,7 @@ mod stats;
 
 pub mod workspaces;
 
-pub use layout::{build, Env, Freqs};
+pub use layout::{build, tray_icons, Env, Freqs, TrayIcon};
 pub use rc::{helper_name, pid_file, rc_main};
 
 /// The control box (plugins/tray.sh and its controls), shared with the CLI.
