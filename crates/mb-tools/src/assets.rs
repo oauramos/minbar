@@ -650,8 +650,10 @@ fn gif_frame(im: &Canvas, delay_ms: u32) -> gif::Frame<'static> {
     let mut index = std::collections::HashMap::new();
     let mut buf = Vec::with_capacity(im.w * im.h);
     let mut exact = true;
-    for p in im.px.chunks_exact(4) {
-        let c = [p[0], p[1], p[2]];
+    // Pixel by pixel (RGBA, four bytes), by index: the workspace builds
+    // with Rust 1.82, which has no as_chunks.
+    for i in (0..im.px.len()).step_by(4) {
+        let c = [im.px[i], im.px[i + 1], im.px[i + 2]];
         let i = *index.entry(c).or_insert_with(|| {
             colors.push(c);
             colors.len() - 1
