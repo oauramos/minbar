@@ -11,8 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # In `nix develop`: the toolchain flake.lock pins, the one `cargo xtask check`
-  # runs with locally, not whatever Rust the runner image has this week.
+  # One job, so one macOS runner to wait for: GitHub cancels a job that gets none
+  # in 15 minutes, and with a job each the formula and Nix builds queued again.
+  #
+  # The checks run in `nix develop`: the toolchain flake.lock pins, the one
+  # `cargo xtask check` runs with locally, not whatever Rust the runner image
+  # has this week.
   check:
     runs-on: macos-latest
     steps:
@@ -35,13 +39,6 @@ jobs:
           nix develop -c cargo xtask install PREFIX="$RUNNER_TEMP/minbar"
           "$RUNNER_TEMP/minbar/bin/minbar" version
           "$RUNNER_TEMP/minbar/bin/minbar" help >/dev/null
-
-  # One macOS runner at a time: three queued together waited out the queue.
-  formula:
-    needs: check
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
       - name: Build the formula from this commit
         run: |
           brew tap-new --no-git minbar/ci
@@ -57,13 +54,5 @@ jobs:
           brew style "$tap/Formula/minbar.rb"
           brew install --build-from-source minbar/ci/minbar
           brew test minbar/ci/minbar
-
-  nix:
-    needs: formula
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: DeterminateSystems/nix-installer-action@v23
-        with:
-          determinate: false
-      - run: nix flake check -L
+      - name: Build the Nix package and check the flake
+        run: nix flake check -L
