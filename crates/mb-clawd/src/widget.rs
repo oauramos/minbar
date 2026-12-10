@@ -38,10 +38,7 @@ pub fn add(b: &mut Batch, cfg: &mut Config, helper: &str) -> Layout {
 
     b.add_event("claude_state");
 
-    let box_members: Vec<String>;
-    let mode;
-    if cfg.herd() {
-        mode = Mode::Herd;
+    let (mode, box_members): (Mode, Vec<String>) = if cfg.herd() {
         // The invisible driver: always takes claude_state and drives the slots.
         b.add_item("clawd", &pos).set(
             "clawd",
@@ -77,9 +74,8 @@ pub fn add(b: &mut Batch, cfg: &mut Config, helper: &str) -> Layout {
         let mut m: Vec<String> = (0..pool).rev().map(|k| format!("clawd.s{k}")).collect();
         m.push("clawd.more".into());
         m.push("clawd.hibernate".into());
-        box_members = m;
+        (Mode::Herd, m)
     } else {
-        mode = Mode::Hero;
         // Left to right: [clawd] [dots]; the right side lays out right to left.
         let dots = cfg.show_dots == "1";
         if pos == "right" {
@@ -93,8 +89,8 @@ pub fn add(b: &mut Batch, cfg: &mut Config, helper: &str) -> Layout {
                 add_dots(b, cfg, &pos);
             }
         }
-        box_members = vec!["clawd".into(), "/clawd\\..*/".into()];
-    }
+        (Mode::Hero, vec!["clawd".into(), "/clawd\\..*/".into()])
+    };
 
     b.add_bracket("clawd_box", box_members.iter().cloned()).set(
         "clawd_box",
