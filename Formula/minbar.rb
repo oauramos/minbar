@@ -10,8 +10,8 @@
 class Minbar < Formula
   desc "Native menu bar: app menus, workspaces, controls, a bell and clawd"
   homepage "https://github.com/oauramos/minbar"
-  url "https://github.com/oauramos/minbar/archive/refs/tags/v0.2.2.tar.gz"
-  sha256 "3e7cc04ee0fc559d98efb07198c1431af37b435eb740fc928086894be0839e5d"
+  url "https://github.com/oauramos/minbar/archive/refs/tags/v0.3.0.tar.gz"
+  sha256 "fc3b4dfc58b82a04c01e09713cf0d4856308419bac69edaa6003eb49fc0122dd"
   license all_of: ["GPL-3.0-only", "MIT"]
   head "https://github.com/oauramos/minbar.git", branch: "main"
 
