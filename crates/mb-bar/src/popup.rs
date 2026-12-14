@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use mb_conf::theme::FG;
 use sbar::{Batch, Event};
 
 use crate::daemon::Daemon;
@@ -50,6 +51,11 @@ pub(crate) enum RowAction {
         id: String,
         verb: crate::vms::VmVerb,
     },
+    /// clawd's menu: an action on them all (`id` empty) or on one session.
+    Clawd {
+        id: String,
+        verb: crate::clawd_menu::ClawdVerb,
+    },
     /// A row that only informs.
     Inert,
 }
@@ -70,10 +76,140 @@ pub(crate) fn group_of(item: &str) -> Option<String> {
     if item == "vms" || item.starts_with("vms.row.") {
         return Some("vms".into());
     }
+    if item == "clawd" || item.starts_with("clawd.") || item.starts_with("cmenu.row.") {
+        return Some("clawd".into());
+    }
     None
 }
 
+/// How long an armed row waits for its second click.
+pub(crate) const ARM_WINDOW: Duration = Duration::from_secs(3);
+
+/// The font a menu row's icon is drawn in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Glyph {
+    /// The Nerd Font subset.
+    Icon,
+    /// Simple Icons.
+    Brand,
+    /// The text font (a ●).
+    Text,
+}
+
+/// A row of a menu the daemon fills (the VM item's, clawd's).
+pub(crate) struct MenuRow {
+    pub icon: String,
+    pub glyph: Glyph,
+    pub icon_color: &'static str,
+    pub label: String,
+    pub label_color: &'static str,
+    pub action: RowAction,
+}
+
+impl MenuRow {
+    pub fn new(icon: &str, label: impl Into<String>, action: RowAction) -> MenuRow {
+        MenuRow {
+            icon: icon.to_string(),
+            glyph: Glyph::Icon,
+            icon_color: FG,
+            label: label.into(),
+            label_color: FG,
+            action,
+        }
+    }
+
+    pub fn color(mut self, c: &'static str) -> MenuRow {
+        self.icon_color = c;
+        self.label_color = c;
+        self
+    }
+
+    /// A row that only informs.
+    pub fn inert(label: impl Into<String>, color: &'static str) -> MenuRow {
+        MenuRow::new(" ", label, RowAction::Inert).color(color)
+    }
+}
+
 impl Daemon {
+    /// Replace `anchor`'s menu with `rows` (items `<prefix>.row.N`) and show
+    /// it; an armed row among the old ones is forgotten.
+    pub(crate) fn fill_menu(&mut self, anchor: &str, prefix: &str, rows: Vec<MenuRow>) {
+        let mut b = Batch::new();
+        let row_prefix = format!("{prefix}.row.");
+        b.remove(&format!("/{}\\.row\\..*/", prefix.replace('.', "\\.")));
+        self.forget_rows(&row_prefix);
+        self.armed.retain(|k, _| !k.starts_with(&row_prefix));
+        for (i, r) in rows.into_iter().enumerate() {
+            let name = format!("{row_prefix}{}", i + 1);
+            let font = match r.glyph {
+                Glyph::Icon => &self.theme.font_icon,
+                Glyph::Brand => &self.theme.font_brand,
+                Glyph::Text => &self.theme.font_text,
+            };
+            b.add_item(&name, &format!("popup.{anchor}"))
+                .set(
+                    &name,
+                    [
+                        format!("icon={}", r.icon),
+                        format!("icon.font={font}"),
+                        "icon.y_offset=0".into(),
+                        format!("icon.color={}", r.icon_color),
+                        "icon.padding_left=10".into(),
+                        "icon.padding_right=8".into(),
+                        format!("label={}", r.label),
+                        format!("label.font={}", self.theme.font_text),
+                        format!("label.color={}", r.label_color),
+                        "label.padding_left=0".into(),
+                        "label.padding_right=16".into(),
+                        format!("mach_helper={}", self.helper),
+                    ],
+                )
+                .subscribe(&name, ["mouse.entered", "mouse.exited", "mouse.clicked"]);
+            self.rows.insert(name, r.action);
+        }
+        b.set(anchor, ["popup.drawing=on"]);
+        self.send(&b);
+    }
+
+    /// The first click turns `row` into `question` (in `color`); a second
+    /// one within ARM_WINDOW runs `then`. Left alone, `restore` draws the
+    /// menu as it was.
+    pub(crate) fn arm_row(
+        &mut self,
+        row: &str,
+        question: String,
+        color: &str,
+        restore: fn(&mut Daemon),
+        then: impl FnOnce(&mut Daemon) + Send + 'static,
+    ) {
+        if let Some((_, at)) = self.armed.get(row) {
+            if at.elapsed() <= ARM_WINDOW {
+                self.armed.remove(row);
+                then(self);
+                return;
+            }
+        }
+        self.arm_seq += 1;
+        let token = self.arm_seq;
+        self.armed
+            .insert(row.to_string(), (token, std::time::Instant::now()));
+        self.set(
+            row,
+            [
+                format!("label={question}"),
+                format!("label.color={color}"),
+                format!("icon.color={color}"),
+            ],
+        );
+        let row = row.to_string();
+        self.later(ARM_WINDOW, move |d| {
+            if d.armed.get(&row).map(|(t, _)| *t) == Some(token) {
+                d.armed.remove(&row);
+                restore(d);
+            }
+        });
+    }
+
     /// Hover events of any menu's items, and clicks on popup rows. True when
     /// the event was one of those (handled here).
     pub(crate) fn on_popup_event(&mut self, ev: &Event) -> bool {
@@ -141,10 +277,16 @@ impl Daemon {
         if group == "vms" {
             self.vm_popup_closed();
         }
+        let anchor = self.cm.anchor.clone();
+        if group == "clawd" {
+            self.clawd_menu_closed();
+        }
         let mut b = Batch::new();
         match group {
             "workspace" => b.set("/space\\..*/", ["popup.drawing=off"]),
             "mic_cam" => b.set("mic_cam.1", ["popup.drawing=off"]),
+            // The clawd it was opened from.
+            "clawd" if !anchor.is_empty() => b.set(&anchor, ["popup.drawing=off"]),
             item => b.set(item, ["popup.drawing=off"]),
         };
         self.send(&b);
@@ -174,6 +316,7 @@ impl Daemon {
     fn row_clicked(&mut self, row: &str, action: RowAction) {
         match action {
             RowAction::Vm { id, verb } => self.vm_row(row, id, verb),
+            RowAction::Clawd { id, verb } => self.clawd_row(row, id, verb),
             RowAction::Tray { item, verb } => self.tray_verb(&item, &verb),
             RowAction::Pin { owner, id, app, ws } => {
                 let (name, ids) = crate::workspaces::family(&id, &app);
@@ -204,6 +347,9 @@ mod tests {
         assert_eq!(group_of("vms").as_deref(), Some("vms"));
         assert_eq!(group_of("vms.row.3").as_deref(), Some("vms"));
         assert_eq!(group_of("vms.sep"), None);
+        assert_eq!(group_of("clawd.s3").as_deref(), Some("clawd"));
+        assert_eq!(group_of("clawd.hibernate").as_deref(), Some("clawd"));
+        assert_eq!(group_of("cmenu.row.2").as_deref(), Some("clawd"));
         assert_eq!(group_of("cpu"), None);
     }
 }

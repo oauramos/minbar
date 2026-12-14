@@ -53,6 +53,21 @@ Switch with `MINBAR_VARIANT=mini` in `minbar.conf`, or try it live: `minbar layo
 One pixel crab per Claude Code session, acting out its state: hammering while it works, asleep when
 idle, arms up when it waits on you (the box glows). Details: [clawd/README.md](clawd/README.md).
 
+A right click on any clawd counts the sessions and the memory they take (each with its MCP servers),
+and offers:
+
+- **Close idle over a day** (`CLAWD_CLOSE_AFTER` hours) and **Close all idle**: their Claude Code stops,
+  then whatever of its processes is left; a session waiting on you is never one. Both ask first: the
+  row turns into the question, a second click within three seconds does it. A closed conversation
+  stays on disk: `claude --resume <id>` reopens it.
+- **Unstick**: a working or error state an interrupted turn left (half an hour with no hook), back to
+  idle. No process is touched.
+- **Sessions…**: each one, its folder, state, idle time and memory: Go to (its Herdr tab), Copy
+  resume command, Close.
+
+The same from a terminal: `minbar clawd sessions`, `minbar clawd close old|idle|<session>`,
+`minbar clawd unstick`.
+
 ![clawd's states](clawd/assets/states.png)
 
 ## Install
@@ -129,6 +144,7 @@ minbar workspaces                 how many pills, and where each app opens
 minbar workspaces count 6
 minbar workspaces set Slack 5     its new windows open on 5; `dynamic` undoes it
 minbar clawd 6                    clawds shown before +K
+minbar clawd sessions             the Claude Code sessions; `minbar clawd close old`, `… unstick`
 minbar native-bar show|hide       the macOS menu bar
 minbar preview ~/src/minbar       run a checkout's bar live
 minbar --query bar                anything starting with - goes to the bar (SketchyBar's commands)

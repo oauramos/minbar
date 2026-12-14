@@ -16,14 +16,14 @@
 //! seconds until it settles.
 
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use mb_conf::theme::{DIM, FG, MUTED, RED, TRANSPARENT, WARN};
 use mb_sys::vms::{self, Verb, Vm};
 use sbar::{Batch, Event};
 
 use crate::daemon::Daemon;
-use crate::popup::RowAction;
+use crate::popup::{Glyph, MenuRow, RowAction};
 
 /// nf-cod-vm, the item's glyph.
 pub(crate) const VM_ICON: &str = "\u{ea7a}";
@@ -36,8 +36,6 @@ const ICON_OPEN: &str = "\u{f03cc}"; // md-open_in_new
 const ICON_BACK: &str = "\u{f004d}"; // md-arrow_left
 const ICON_CHECK: &str = "\u{f012c}"; // md-check
 
-/// How long an armed row waits for its second click.
-const ARM_WINDOW: Duration = Duration::from_secs(3);
 /// After an action: poll every FOLLOW_EVERY, FOLLOW_TICKS times (two minutes:
 /// a Colima start takes about one).
 const FOLLOW_EVERY: Duration = Duration::from_secs(3);
@@ -80,38 +78,6 @@ pub(crate) struct VmState {
     follow: u32,
     /// The item's batch last sent, so an unchanged poll sends nothing.
     drawn: Vec<String>,
-}
-
-struct Row {
-    icon: String,
-    brand: bool,
-    icon_color: &'static str,
-    label: String,
-    label_color: &'static str,
-    action: RowAction,
-}
-
-impl Row {
-    fn new(icon: &str, label: impl Into<String>, action: RowAction) -> Row {
-        Row {
-            icon: icon.to_string(),
-            brand: false,
-            icon_color: FG,
-            label: label.into(),
-            label_color: FG,
-            action,
-        }
-    }
-
-    fn color(mut self, c: &'static str) -> Row {
-        self.icon_color = c;
-        self.label_color = c;
-        self
-    }
-
-    fn inert(label: impl Into<String>, color: &'static str) -> Row {
-        Row::new(" ", label, RowAction::Inert).color(color)
-    }
 }
 
 fn now() -> i64 {
@@ -301,7 +267,7 @@ impl Daemon {
         }
     }
 
-    fn vm_list_rows(&self) -> Vec<Row> {
+    fn vm_list_rows(&self) -> Vec<MenuRow> {
         let now = now();
         let mut rows = Vec::new();
         for vm in self.vm.running.iter().chain(self.vm.stopped.iter()) {
@@ -313,7 +279,7 @@ impl Daemon {
             } else {
                 FG
             };
-            let mut r = Row::new(
+            let mut r = MenuRow::new(
                 &icon,
                 self.vm_line(vm, now),
                 RowAction::Vm {
@@ -322,17 +288,19 @@ impl Daemon {
                 },
             )
             .color(color);
-            r.brand = brand;
+            if brand {
+                r.glyph = Glyph::Brand;
+            }
             rows.push(r);
         }
         if rows.is_empty() {
-            rows.push(Row::inert("No VMs", MUTED));
+            rows.push(MenuRow::inert("No VMs", MUTED));
         }
         rows
     }
 
-    fn vm_action_rows(&self, id: &str) -> Vec<Row> {
-        let back = Row::new(
+    fn vm_action_rows(&self, id: &str) -> Vec<MenuRow> {
+        let back = MenuRow::new(
             ICON_BACK,
             "Back",
             RowAction::Vm {
@@ -342,10 +310,10 @@ impl Daemon {
         )
         .color(MUTED);
         let Some(vm) = self.vm_find(id) else {
-            return vec![back, Row::inert("gone", MUTED)];
+            return vec![back, MenuRow::inert("gone", MUTED)];
         };
         let act = |icon: &str, label: &str, verb: VmVerb| {
-            Row::new(
+            MenuRow::new(
                 icon,
                 label,
                 RowAction::Vm {
@@ -355,9 +323,11 @@ impl Daemon {
             )
         };
         let (icon, brand) = self.vm_glyph(&vm);
-        let mut head = Row::inert(self.vm_line(&vm, now()), FG);
+        let mut head = MenuRow::inert(self.vm_line(&vm, now()), FG);
         head.icon = icon;
-        head.brand = brand;
+        if brand {
+            head.glyph = Glyph::Brand;
+        }
         let mut rows = vec![head, back];
         if self.vm.busy.contains_key(id) {
             return rows;
@@ -376,19 +346,19 @@ impl Daemon {
         if app {
             rows.push(act(ICON_OPEN, "Open app", VmVerb::Show));
         } else if !vm.kind.managed() {
-            rows.push(Row::inert("MinBar only counts it", MUTED));
+            rows.push(MenuRow::inert("MinBar only counts it", MUTED));
         }
         rows
     }
 
-    fn vm_bulk_rows(&self) -> Vec<Row> {
+    fn vm_bulk_rows(&self) -> Vec<MenuRow> {
         let running = &self.vm.running;
         let mem: u64 = running.iter().map(|v| v.memory).sum();
         let n = running.len();
         let mut rows = vec![if n == 0 {
-            Row::inert("No VMs running", MUTED)
+            MenuRow::inert("No VMs running", MUTED)
         } else {
-            Row::inert(
+            MenuRow::inert(
                 format!(
                     "{n} VM{} running · {}",
                     if n == 1 { "" } else { "s" },
@@ -400,7 +370,7 @@ impl Daemon {
         let managed = running.iter().filter(|v| v.kind.managed()).count();
         if managed > 0 {
             let all = |icon: &str, label: &str, verb: Verb| {
-                Row::new(
+                MenuRow::new(
                     icon,
                     label,
                     RowAction::Vm {
@@ -413,12 +383,12 @@ impl Daemon {
             rows.push(all(ICON_RESTART, "Restart all", Verb::Restart));
             rows.push(all(ICON_KILL, "Kill all", Verb::Kill).color(RED));
             for v in running.iter().filter(|v| !v.kind.managed()) {
-                rows.push(Row::inert(format!("{} not included", v.label()), DIM));
+                rows.push(MenuRow::inert(format!("{} not included", v.label()), DIM));
             }
         }
         let auto = self.settings.vms == "auto";
         rows.push(
-            Row::new(
+            MenuRow::new(
                 ICON_CHECK,
                 "Show only while running",
                 RowAction::Vm {
@@ -444,40 +414,7 @@ impl Daemon {
             View::Actions(id) => self.vm_action_rows(id),
             View::Bulk => self.vm_bulk_rows(),
         };
-        let mut b = Batch::new();
-        b.remove("/vms\\.row\\..*/");
-        self.forget_rows("vms.row.");
-        self.armed.retain(|k, _| !k.starts_with("vms.row."));
-        for (i, r) in rows.into_iter().enumerate() {
-            let name = format!("vms.row.{}", i + 1);
-            let font = if r.brand {
-                &self.theme.font_brand
-            } else {
-                &self.theme.font_icon
-            };
-            b.add_item(&name, "popup.vms")
-                .set(
-                    &name,
-                    [
-                        format!("icon={}", r.icon),
-                        format!("icon.font={font}"),
-                        "icon.y_offset=0".into(),
-                        format!("icon.color={}", r.icon_color),
-                        "icon.padding_left=10".into(),
-                        "icon.padding_right=8".into(),
-                        format!("label={}", r.label),
-                        format!("label.font={}", self.theme.font_text),
-                        format!("label.color={}", r.label_color),
-                        "label.padding_left=0".into(),
-                        "label.padding_right=16".into(),
-                        format!("mach_helper={}", self.helper),
-                    ],
-                )
-                .subscribe(&name, ["mouse.entered", "mouse.exited", "mouse.clicked"]);
-            self.rows.insert(name, r.action);
-        }
-        b.set("vms", ["popup.drawing=on"]);
-        self.send(&b);
+        self.fill_menu("vms", "vms", rows);
     }
 
     /// A row of the VM menu was clicked.
@@ -548,8 +485,7 @@ impl Daemon {
         }
     }
 
-    /// The first click turns `row` into `question`; a second one within
-    /// ARM_WINDOW runs `then`. Left alone, the menu comes back as it was.
+    /// Stop, Restart and Kill ask first (popup.rs's arm_row): Kill in red.
     fn arm(
         &mut self,
         row: &str,
@@ -557,32 +493,8 @@ impl Daemon {
         verb: Verb,
         then: impl FnOnce(&mut Daemon) + Send + 'static,
     ) {
-        if let Some((_, at)) = self.armed.get(row) {
-            if at.elapsed() <= ARM_WINDOW {
-                self.armed.remove(row);
-                then(self);
-                return;
-            }
-        }
-        self.arm_seq += 1;
-        let token = self.arm_seq;
-        self.armed.insert(row.to_string(), (token, Instant::now()));
         let color = if verb == Verb::Kill { RED } else { WARN };
-        self.set(
-            row,
-            [
-                format!("label={question}"),
-                format!("label.color={color}"),
-                format!("icon.color={color}"),
-            ],
-        );
-        let row = row.to_string();
-        self.later(ARM_WINDOW, move |d| {
-            if d.armed.get(&row).map(|(t, _)| *t) == Some(token) {
-                d.armed.remove(&row);
-                d.draw_vm_popup();
-            }
-        });
+        self.arm_row(row, question, color, Daemon::draw_vm_popup, then);
     }
 
     /// Do `verb` to the VMs `ids`, one after the other on a thread, then

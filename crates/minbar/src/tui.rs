@@ -632,6 +632,9 @@ pub fn do_items(args: &[&str]) -> R {
 
 /// The cap is clawd's own state: it survives reloads and applies at once.
 pub fn do_clawd(args: &[String]) -> R {
+    if let Some(r) = crate::sessions::do_sessions(args) {
+        return r;
+    }
     match mb_clawd::ctl_main(args) {
         0 => Ok(()),
         code => Err(Exit(code)),

@@ -13,6 +13,18 @@
       "digest": "685371a8722ea2d8f9209e45ea6aa68e65e8f588f2706e30dca3113088a46815",
       "wild": []
     },
+    "clawd-close-unknown-session": {
+      "digest": "7207a2dee88964f4f8aeba5603b2e450bb234d93bad15327ee25d397e4b14852",
+      "wild": []
+    },
+    "clawd-close-without-what": {
+      "digest": "ba751ac1ddce10566e06f7342d666be05408515b17ad4e43987be64cc81cdf61",
+      "wild": []
+    },
+    "clawd-sessions-none": {
+      "digest": "45ea283c8cb57d663adb1b1eff2fbbe77c8ca85867422b1436b3dd73940815dc",
+      "wild": []
+    },
     "font-size": {
       "digest": "d22ebc632ff8b34a2920ebe5494ac260bb04d6c4e89674e5a2cf4c642a931268",
       "wild": []
@@ -50,15 +62,15 @@
       "wild": []
     },
     "h": {
-      "digest": "074801572ef2414705d610423021a8a95a0d6d2ca816e0a9d37d8dc804dbaa9f",
+      "digest": "6a5b5bfd7fa0f6db1fd8f333d71fcc140c85bbcbcbab5fd023aa0a5d4b9235f9",
       "wild": []
     },
     "help": {
-      "digest": "e07ff086b369ee58bb35f082a23f55d5b84b09f9f0aac9e51be41b1d97c3fc15",
+      "digest": "dce1dd161b9e82665509e47841c9a3356c85380e1654c220a622c3c339691696",
       "wild": []
     },
     "help-2": {
-      "digest": "34ab0c88c90bb94e6745bd90067d0ad0c4c54daaac7da508626b1d308b16975d",
+      "digest": "ebc053f963a1de7cd92b39c4b533a850328f1ee875353a0591d0bf117f426c50",
       "wild": []
     },
     "hide-needs-a-bar": {
@@ -178,7 +190,7 @@
       "wild": []
     },
     "no-verb-off-a-terminal": {
-      "digest": "1d8db8bfac4c3921aba1445da45f20c6f179d591b101e27115837d928c86d95a",
+      "digest": "dc20fa66a20824cbe484eae4ac54948bc8ddf9f4d66e842d784381c8357d58a9",
       "wild": []
     },
     "passthrough-query-bar": {

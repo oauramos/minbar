@@ -17,6 +17,7 @@ macro_rules! props {
     ($($e:expr),* $(,)?) => { vec![$(String::from($e)),*] };
 }
 
+mod clawd_menu;
 mod daemon;
 mod layout;
 mod menus;
@@ -24,6 +25,8 @@ mod miccam;
 mod misc;
 mod popup;
 mod rc;
+/// Claude Code sessions as clawd sees them: listed, closed, unstuck (shared with `minbar clawd`).
+pub mod sessions;
 mod spaces;
 mod stats;
 /// The VM item; `open_shell` is shared with the CLI (`minbar vms shell`).

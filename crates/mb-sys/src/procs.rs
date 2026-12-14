@@ -242,6 +242,74 @@ pub fn footprint(pid: i32) -> Option<u64> {
     (rc == 0).then_some(ri.ri_phys_footprint)
 }
 
+/// The parent of `pid`.
+pub fn ppid(pid: i32) -> Option<i32> {
+    // SAFETY: proc_bsdinfo is plain data; zeroed is a valid value.
+    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+    // SAFETY: info is as large as the size passed.
+    let n = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            (&mut info as *mut libc::proc_bsdinfo).cast(),
+            size,
+        )
+    };
+    (n == size).then_some(info.pbi_ppid as i32)
+}
+
+/// The folder `pid` works in (our own processes only).
+pub fn cwd(pid: i32) -> Option<PathBuf> {
+    // SAFETY: proc_vnodepathinfo is plain data; zeroed is a valid value.
+    let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as libc::c_int;
+    // SAFETY: info is as large as the size passed.
+    let n = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDVNODEPATHINFO,
+            0,
+            (&mut info as *mut libc::proc_vnodepathinfo).cast(),
+            size,
+        )
+    };
+    if n != size {
+        return None;
+    }
+    // libc lays MAXPATHLEN out as 32 arrays of 32.
+    let bytes: Vec<u8> = info
+        .pvi_cdir
+        .vip_path
+        .iter()
+        .flatten()
+        .take_while(|&&c| c != 0)
+        .map(|&c| c as u8)
+        .collect();
+    (!bytes.is_empty()).then(|| PathBuf::from(String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+/// `pid` and every process under it, parents first.
+pub fn tree(pid: i32) -> Vec<i32> {
+    let mut children: std::collections::HashMap<i32, Vec<i32>> = std::collections::HashMap::new();
+    for p in all_pids() {
+        if let Some(pp) = ppid(p) {
+            children.entry(pp).or_default().push(p);
+        }
+    }
+    let mut out = vec![pid];
+    let mut i = 0;
+    while i < out.len() {
+        let parent = out[i];
+        if let Some(kids) = children.get(&parent) {
+            out.extend(kids.iter().copied().filter(|&k| k != parent));
+        }
+        i += 1;
+    }
+    out
+}
+
 /// Is `pid` alive (a zombie counts as gone)?
 pub fn alive(pid: i32) -> bool {
     if pid <= 0 {
@@ -446,6 +514,26 @@ mod tests {
         assert!(start_time(me).is_some_and(|t| t > 1_600_000_000));
         assert!(footprint(me).is_some_and(|b| b > 0));
         assert!(argv(me).is_some_and(|a| !a.is_empty()));
+    }
+
+    #[test]
+    fn parents_folders_and_trees() {
+        let me = std::process::id() as i32;
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("30")
+            .current_dir("/")
+            .spawn()
+            .unwrap();
+        let pid = child.id() as i32;
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert_eq!(ppid(pid), Some(me));
+        assert_eq!(cwd(pid), Some(PathBuf::from("/")));
+        let t = tree(me);
+        assert_eq!(t[0], me);
+        assert!(t.contains(&pid));
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(ppid(pid), None);
     }
 
     #[test]

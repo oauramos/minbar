@@ -83,3 +83,6 @@
 {"name": "vms unknown verb", "args": ["vms", "pause", "x"], "stdin": "", "env": {}, "files": {}}
 {"name": "vms stop without a vm", "args": ["vms", "stop"], "stdin": "", "env": {}, "files": {}}
 {"name": "vms show bad mode", "args": ["vms", "show", "maybe"], "stdin": "", "env": {}, "files": {}}
+{"name": "clawd sessions (none)", "args": ["clawd", "sessions"], "stdin": "", "env": {}, "files": {}}
+{"name": "clawd close without what", "args": ["clawd", "close"], "stdin": "", "env": {}, "files": {}}
+{"name": "clawd close unknown session", "args": ["clawd", "close", "nope"], "stdin": "", "env": {}, "files": {}}

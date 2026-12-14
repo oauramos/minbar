@@ -99,6 +99,9 @@
     "hide-unknown-item",
     "vms-unknown-verb",
     "vms-stop-without-a-vm",
-    "vms-show-bad-mode"
+    "vms-show-bad-mode",
+    "clawd-sessions-none",
+    "clawd-close-without-what",
+    "clawd-close-unknown-session"
   ]
 }

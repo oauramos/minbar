@@ -11,7 +11,7 @@ nothing reaches your settings, your agents or the running bar.
 
 ## cli/
 
-85 cases of the `minbar` CLI: every verb that does not change the system (help, version, layout,
+88 cases of the `minbar` CLI: every verb that does not change the system (help, version, layout,
 font-size, workspaces count and rules, the error paths, the agents and hooks status, the passthrough…),
 with the files each one leaves in `$HOME` and the commands it sends to the bar.
 
@@ -32,11 +32,12 @@ reason (the usage and `toggle`'s list name the new icons), with two cases of its
 paths. The list itself is left out: it says which apps this Mac has. On `minbar items` and `minbar vms`
 they were recorded again from the Rust CLI once more (the usage names the new verbs), with six cases of
 their own: the error paths of `items`, `hide <item>` and `vms`. Their lists are left out too: they say
-what this Mac has and runs.
+what this Mac has and runs. `minbar clawd sessions | close` brought three more: the list of a store with no
+session, and `close`'s errors.
 
 ```sh
 cargo build -p minbar -p mb-tools
-rust-anything app replay verify/cli --build "../../target/debug/xtask verify-run cli rust"   # 85/85
+rust-anything app replay verify/cli --build "../../target/debug/xtask verify-run cli rust"   # 88/88
 # re-record from the shell CLI (a checkout of v0.2.2):
 SHELL_MINBAR=~/src/minbar-0.2.2/bin/minbar rust-anything app record verify/cli \
   --inputs verify/cli/cases.jsonl --fresh home --no-traps --timeout 20 --name minbar \

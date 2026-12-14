@@ -198,6 +198,7 @@ sessions never count toward it — they share one clawd outside the cap.
 | `CLAWD_HERD_MAX` | `6` | Clawds shown before collapsing to `+K` — `sketchybar-clawd N` overrides it at runtime |
 | `CLAWD_HERD_POOL` | `24` | Slot items built at load; the highest `sketchybar-clawd N` that applies without a reload |
 | `CLAWD_HERD_MS` | `180` | Herd animation frame interval (ms) |
+| `CLAWD_CLOSE_AFTER` | `24` | MinBar's clawd menu: hours a session sits idle before **Close idle over …** takes it |
 | `CLAWD_STYLE` | `image` | `image` (pixel sprite), or the glyph styles `blocks` / `braille` / `ascii` (these force `hero`) |
 | `CLAWD_POSITION` | `right` | `left`, `center`, `right` |
 | `CLAWD_IMG_SCALE` | `0.4` | Sprite scale |

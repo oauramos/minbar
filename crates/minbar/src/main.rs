@@ -10,6 +10,7 @@
 mod common;
 mod install;
 mod prompt;
+mod sessions;
 mod tui;
 mod vms;
 mod workspaces;
@@ -47,6 +48,9 @@ The running bar
   minbar workspaces set <app> <workspace|dynamic>   app: a name, a bundle id, or Name=id,id
   minbar workspaces reset             back to the settings
   minbar clawd [N|reset]              clawds shown before +K
+  minbar clawd sessions               the Claude Code sessions: folder, state, idle time, memory
+  minbar clawd close <old|idle|session>   close sessions (`claude --resume` reopens one)
+  minbar clawd unstick                a working or error state left by an interrupted turn, back to idle
   minbar native-bar [show|hide]       the macOS menu bar (menubar-alpha)
   minbar preview [on [dir] | off]     run a checkout's bar live
   minbar inspect [item]               one item's properties

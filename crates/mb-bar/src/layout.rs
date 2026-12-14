@@ -810,6 +810,32 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
     if s.clawd {
         gaps.next(&mut b, &st, "sep.r3");
         let layout = mb_clawd::add_widget(&mut b, s, t, env.root, env.helper);
+        // Its menu (clawd_menu.rs): a right click on any clawd, so their
+        // mouse events come to the daemon, and the menu hangs from the one
+        // clicked. Hero mode: the mascot.
+        let menu_items: Vec<String> = if layout.mode == mb_clawd::Mode::Herd {
+            layout
+                .box_members
+                .iter()
+                .filter(|m| !m.starts_with('/'))
+                .cloned()
+                .collect()
+        } else {
+            vec!["clawd".to_string()]
+        };
+        for item in &menu_items {
+            let mut props = st.popupstyle.clone();
+            props.push(st.helper());
+            b.set(item, props).subscribe(
+                item,
+                [
+                    "mouse.entered",
+                    "mouse.exited",
+                    "mouse.exited.global",
+                    "mouse.clicked",
+                ],
+            );
+        }
         // The widget builds clawd_box without a right cap: a cap beyond the
         // rightmost member tops the sprite's own margin up to BOX_PAD (the
         // clawd ink ends CLAWD_INK_TRAIL px before its frame, then ITEM_PAD).

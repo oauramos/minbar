@@ -137,6 +137,8 @@ pub struct Daemon {
     pub(crate) miccam: Option<mb_native::miccam::State>,
     /// The VM item's last look at the VMs, and its menu.
     pub(crate) vm: crate::vms::VmState,
+    /// clawd's menu: the clawd it hangs from, what it shows.
+    pub(crate) cm: crate::clawd_menu::ClawdMenu,
     pub(crate) clawd: Option<mb_clawd::Clawd>,
     pub(crate) bar_missing: u32,
 }
@@ -169,6 +171,7 @@ impl Daemon {
             spaces_busy: false,
             miccam: None,
             vm: Default::default(),
+            cm: Default::default(),
             clawd: None,
             bar_missing: 0,
         };
@@ -258,7 +261,12 @@ impl Daemon {
         let name = ev.name().to_string();
         if let Some(c) = &self.clawd {
             if c.handles(&name) {
-                c.on_event(ev);
+                // A click or a hover is the menu's; anything else a redraw.
+                if ev.sender().starts_with("mouse.") {
+                    self.on_clawd_mouse(ev);
+                } else {
+                    c.on_event(ev);
+                }
                 return;
             }
         }
