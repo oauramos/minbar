@@ -217,7 +217,9 @@ impl Daemon {
     }
 
     pub(crate) fn run(&mut self, rx: Receiver<Msg>) {
-        self.later(Duration::from_secs(10), Daemon::check_bar);
+        // Soon after starting, then every 10 s: a daemon another one replaced
+        // goes before its watchers draw over the bar's.
+        self.later(Duration::from_secs(2), Daemon::check_bar);
         while let Ok(msg) = rx.recv() {
             match msg {
                 Msg::Event(ev) => self.dispatch(&ev),
@@ -230,9 +232,18 @@ impl Daemon {
     /// shell MinBar) or quit, and no rc of ours replaced this daemon: its
     /// sentinel item is gone. Stop, or clawd's frames would keep landing on
     /// items that are no longer ours. Two misses, so a reload of our own (whose
-    /// new daemon stops this one anyway) never races it.
+    /// new daemon stops this one anyway) never races it. A sentinel naming
+    /// another daemon means that one built the bar after this one: stop at once.
     fn check_bar(&mut self) {
-        if self.bar.query(crate::rc::SENTINEL).is_ok() {
+        if let Ok(v) = self.bar.query(crate::rc::SENTINEL) {
+            // Another daemon built the bar since (a reload that could not
+            // stop this one): it is the bar's now.
+            // SAFETY: getpid has no preconditions.
+            let me = unsafe { libc::getpid() }.to_string();
+            let owner = v["label"]["value"].as_str().unwrap_or("");
+            if !owner.is_empty() && owner != me {
+                std::process::exit(0);
+            }
             self.bar_missing = 0;
         } else {
             self.bar_missing += 1;

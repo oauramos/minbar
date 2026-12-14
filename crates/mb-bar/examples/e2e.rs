@@ -113,7 +113,13 @@ fn main() {
         "== load: {n} items, {} messages",
         state.lock().unwrap().log.len()
     );
-    let helper = mb_bar::helper_name(&bar);
+    // The rc's TMPDIR is work/tmp: mb_bar::pid_file's, seen from there.
+    let pid_file = work.join("tmp").join(format!("minbar.{bar}.daemon.pid"));
+    let pid: i32 = std::fs::read_to_string(&pid_file)
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .expect("the daemon's pid file");
+    let helper = mb_bar::helper_name(&bar, pid);
 
     let post = |vars: &[(&str, &str)], wait_ms: u64| {
         state.lock().unwrap().log.clear();
@@ -145,6 +151,7 @@ fn main() {
         "network",
         "battery",
         "notifications",
+        "vms",
         "volume",
     ] {
         forced(item);
@@ -198,14 +205,54 @@ fn main() {
         200,
     );
 
-    // Stop the daemon.
-    if let Ok(pid) = std::fs::read_to_string(mb_bar::pid_file(&bar).to_string_lossy().replace(
-        &std::env::temp_dir().to_string_lossy().to_string(),
-        &format!("{}/", work.join("tmp").display()),
-    )) {
-        let _ = pid;
+    // Reloads back to back, as `minbar items` run in a row sends them: the
+    // last daemon is the bar's, every other one is gone, and none failed to
+    // register (each has a name of its own).
+    // stderr to a file: the daemon inherits it, and would hold a pipe open.
+    let errs = work.join("tmp/reloads.err");
+    let run_rc = || {
+        let err = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&errs)
+            .unwrap();
+        std::process::Command::new(&rc)
+            .env("BAR_NAME", &bar)
+            .env("MINBAR_E2E", "1")
+            .env("HOME", work.join("home"))
+            .env("MINBAR_CONF", &conf)
+            .env("TMPDIR", work.join("tmp"))
+            .env("MINBAR_ROOT", std::env::current_dir().unwrap())
+            .stderr(err)
+            .spawn()
+            .expect("run minbarrc")
+    };
+    let reloads: Vec<_> = (0..5).map(|_| run_rc()).collect();
+    for mut child in reloads {
+        let _ = child.wait();
     }
+    // They start one after the other (the bar's lock), each stopping the last.
+    std::thread::sleep(Duration::from_secs(6));
+    let failed = std::fs::read_to_string(&errs)
+        .unwrap_or_default()
+        .matches("cannot register")
+        .count();
     let pidfile = work.join("tmp").join(format!("minbar.{bar}.daemon.pid"));
+    let last: i32 = std::fs::read_to_string(&pidfile)
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(0);
+    // This test's daemons: the processes running its rc binary.
+    let rc_exe = std::fs::canonicalize(&rc).unwrap();
+    let daemons: Vec<i32> = mb_sys::procs::all_pids()
+        .into_iter()
+        .filter(|&p| mb_sys::procs::exe_of(p).is_some_and(|e| e == rc_exe))
+        .collect();
+    println!(
+        "== 5 reloads in a row: daemons alive {daemons:?}, the pid file's {last}, {failed} failed to register"
+    );
+    assert_eq!(daemons, [last], "one daemon left, the last");
+    assert_eq!(failed, 0);
     if let Ok(pid) = std::fs::read_to_string(&pidfile) {
         let pid: i32 = pid.trim().parse().unwrap_or(0);
         if pid > 1 {
