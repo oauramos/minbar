@@ -4,7 +4,7 @@
 
 A native macOS menu bar, in Rust (its bar engine a port of [SketchyBar](https://github.com/FelixKratz/SketchyBar)'s): sober detached boxes
 over a transparent bar, the front app's real menus on the left, AeroSpace workspaces in the middle, and
-on the right system stats, a mic/camera indicator, volume, the running VMs, a notification bell, quick toggles, battery,
+on the right the running VMs, system stats, a mic/camera indicator, volume, a notification bell, quick toggles, battery,
 clock and [clawd](clawd/README.md), one pixel Claude Code mascot per session.
 
 ![MinBar on a 1440p display, classic layout](docs/bar.png)

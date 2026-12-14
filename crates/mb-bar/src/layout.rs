@@ -558,52 +558,6 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
         );
     }
 
-    // Running VMs (mb_sys::vms): how many, orange once one has run past
-    // MINBAR_VMS_STALE hours; a click lists them, a right click acts on them
-    // all. Polled: a VM coming up fires no event. Its spacer is its own, so
-    // MINBAR_VMS=auto hides it with the item; `updates=on` keeps a hidden
-    // item polling.
-    if s.vms != "off" {
-        if gaps.any {
-            b.add_item("vms.sep", "right")
-                .set("vms.sep", st.spacer.clone());
-        }
-        gaps.any = true;
-        let mut props = vec![
-            kv("update_freq", freqs.vms),
-            kv("updates", "on"),
-            kv("icon", crate::vms::VM_ICON),
-            kv("icon.color", MUTED),
-            kv("icon.padding_right", 0),
-            kv("label.drawing", "off"),
-            kv("label.padding_left", 8),
-            st.helper(),
-        ];
-        props.extend(st.popupstyle.iter().cloned());
-        b.add_item("vms", "right").set("vms", props).subscribe(
-            "vms",
-            [
-                "system_woke",
-                "mouse.entered",
-                "mouse.exited",
-                "mouse.exited.global",
-                "mouse.clicked",
-            ],
-        );
-        st.boxed(&mut b, "vms_box", "right", "vms", "vms", &["vms"]);
-        if s.vms == "auto" {
-            for item in [
-                "vms",
-                "vms_box",
-                "vms_box.cap.l",
-                "vms_box.cap.r",
-                "vms.sep",
-            ] {
-                b.set(item, [kv("drawing", "off")]);
-            }
-        }
-    }
-
     // Volume: scroll adjusts, click mutes, double click opens Sound settings.
     if s.shown("volume") {
         gaps.next(&mut b, &st, "sep.rvol");
@@ -803,6 +757,52 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
             .set("cpu", cpu);
         items.extend(["disk", "statsep.2", "ram", "statsep.1", "cpu"]);
         st.boxed(&mut b, "stats_box", "right", "cpu", items[0], &items);
+    }
+
+    // Running VMs (mb_sys::vms), between the system monitor and clawd: how
+    // many, orange once one has run past MINBAR_VMS_STALE hours; a click lists them, a right click acts on them
+    // all. Polled: a VM coming up fires no event. Its spacer is its own, so
+    // MINBAR_VMS=auto hides it with the item; `updates=on` keeps a hidden
+    // item polling.
+    if s.vms != "off" {
+        if gaps.any {
+            b.add_item("vms.sep", "right")
+                .set("vms.sep", st.spacer.clone());
+        }
+        gaps.any = true;
+        let mut props = vec![
+            kv("update_freq", freqs.vms),
+            kv("updates", "on"),
+            kv("icon", crate::vms::VM_ICON),
+            kv("icon.color", MUTED),
+            kv("icon.padding_right", 0),
+            kv("label.drawing", "off"),
+            kv("label.padding_left", 8),
+            st.helper(),
+        ];
+        props.extend(st.popupstyle.iter().cloned());
+        b.add_item("vms", "right").set("vms", props).subscribe(
+            "vms",
+            [
+                "system_woke",
+                "mouse.entered",
+                "mouse.exited",
+                "mouse.exited.global",
+                "mouse.clicked",
+            ],
+        );
+        st.boxed(&mut b, "vms_box", "right", "vms", "vms", &["vms"]);
+        if s.vms == "auto" {
+            for item in [
+                "vms",
+                "vms_box",
+                "vms_box.cap.l",
+                "vms_box.cap.r",
+                "vms.sep",
+            ] {
+                b.set(item, [kv("drawing", "off")]);
+            }
+        }
     }
 
     // ============================== clawd (clawd/, MINBAR_CLAWD) ============
