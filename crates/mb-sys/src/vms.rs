@@ -124,8 +124,10 @@ pub struct Vm {
     /// machine, a UTM VM…; empty for a manager of one VM (Docker Desktop,
     /// OrbStack, Rancher Desktop).
     pub name: String,
-    /// `LIMA_HOME` for a Lima instance outside `~/.lima`.
-    pub home: Option<PathBuf>,
+    /// What its manager's CLI needs in its environment: `LIMA_HOME` for a
+    /// Lima instance outside `~/.lima`, `CONTAINERS_MACHINE_PROVIDER` for a
+    /// Podman machine (Podman finds a machine under its provider only).
+    pub env: Vec<(String, String)>,
     /// The process running it; 0 while it is stopped.
     pub pid: i32,
     /// When it started, Unix seconds; 0 while it is stopped.
@@ -139,7 +141,7 @@ impl Vm {
         Vm {
             kind,
             name: name.to_string(),
-            home: None,
+            env: Vec::new(),
             pid: 0,
             started: 0,
             memory: 0,
@@ -221,8 +223,28 @@ impl Homes {
 }
 
 /// What a path says about the VM it belongs to: its manager, its name, and
-/// for Lima its home.
-type Found = (Kind, String, Option<PathBuf>);
+/// its manager's environment (see [`Vm::env`]).
+type Found = (Kind, String, Vec<(String, String)>);
+
+/// `LIMA_HOME`, when it is not the default.
+fn lima_env(homes: &Homes) -> Vec<(String, String)> {
+    if homes.lima == homes.home.join(".lima") {
+        Vec::new()
+    } else {
+        vec![(
+            "LIMA_HOME".to_string(),
+            homes.lima.to_string_lossy().into_owned(),
+        )]
+    }
+}
+
+/// The provider a Podman machine lives under, for its CLI.
+fn podman_env(provider: &str) -> Vec<(String, String)> {
+    vec![(
+        "CONTAINERS_MACHINE_PROVIDER".to_string(),
+        provider.to_string(),
+    )]
+}
 
 /// The components of `p`, as text.
 fn parts(p: &Path) -> Vec<String> {
@@ -294,20 +316,19 @@ fn from_path(p: &Path, homes: &Homes) -> Option<Found> {
     if let Some(i) = c.iter().position(|s| s == "_lima") {
         if i > 0 && (c[i - 1] == ".colima" || c[i - 1] == "colima") {
             let inst = lima_instance(&c[i + 1..])?;
-            return Some((Kind::Colima, colima_profile(&inst), None));
+            return Some((Kind::Colima, colima_profile(&inst), Vec::new()));
         }
     }
     // Rancher Desktop: Lima under its Application Support.
     if c.windows(2)
         .any(|w| w[0] == "rancher-desktop" && w[1] == "lima")
     {
-        return Some((Kind::Rancher, String::new(), None));
+        return Some((Kind::Rancher, String::new(), Vec::new()));
     }
     // Lima: $LIMA_HOME/<instance>/…
     if let Ok(rest) = p.strip_prefix(&homes.lima) {
         let inst = lima_instance(&parts(rest))?;
-        let home = (homes.lima != homes.home.join(".lima")).then(|| homes.lima.clone());
-        return Some((Kind::Lima, inst, home));
+        return Some((Kind::Lima, inst, lima_env(homes)));
     }
     // Docker Desktop's disk (Docker.raw, or .qcow2), not the logs and
     // settings its app keeps open in the same container.
@@ -315,7 +336,7 @@ fn from_path(p: &Path, homes: &Homes) -> Option<Found> {
     if c.iter().any(|s| s == "com.docker.docker")
         && (c.windows(2).any(|w| w[0] == "Data" && w[1] == "vms") || file.starts_with("Docker."))
     {
-        return Some((Kind::Docker, String::new(), None));
+        return Some((Kind::Docker, String::new(), Vec::new()));
     }
     // OrbStack's: data.img (data.img.raw), under ~/.orbstack or its group
     // container (<team id>.dev.orbstack); not its logs.
@@ -323,33 +344,34 @@ fn from_path(p: &Path, homes: &Homes) -> Option<Found> {
         .any(|s| s == ".orbstack" || s.ends_with(".dev.orbstack"))
         && file.starts_with("data.img")
     {
-        return Some((Kind::OrbStack, String::new(), None));
+        return Some((Kind::OrbStack, String::new(), Vec::new()));
     }
     // Podman: …/containers/podman/machine/<provider>/<name>-<arch>.raw
     if let Some(i) = c
         .windows(3)
         .position(|w| w[0] == "containers" && w[1] == "podman" && w[2] == "machine")
     {
+        let provider = c.get(i + 3)?;
         let entry = c.get(i + 4)?;
-        return Some((Kind::Podman, machine_name(entry), None));
+        return Some((Kind::Podman, machine_name(entry), podman_env(provider)));
     }
     if let Some(n) = c.iter().find_map(|s| stem_of(s, ".utm")) {
-        return Some((Kind::Utm, n, None));
+        return Some((Kind::Utm, n, Vec::new()));
     }
     if let Some(i) = c.windows(2).position(|w| w[0] == ".tart" && w[1] == "vms") {
-        return Some((Kind::Tart, c.get(i + 2)?.clone(), None));
+        return Some((Kind::Tart, c.get(i + 2)?.clone(), Vec::new()));
     }
     if let Some(n) = c.iter().find_map(|s| stem_of(s, ".pvm")) {
-        return Some((Kind::Parallels, n, None));
+        return Some((Kind::Parallels, n, Vec::new()));
     }
     if let Some(n) = c
         .iter()
         .find_map(|s| stem_of(s, ".vmwarevm").or_else(|| stem_of(s, ".vmx")))
     {
-        return Some((Kind::Vmware, n, None));
+        return Some((Kind::Vmware, n, Vec::new()));
     }
     if let Some(i) = c.iter().position(|s| s == "VirtualBox VMs") {
-        return Some((Kind::VirtualBox, c.get(i + 1)?.clone(), None));
+        return Some((Kind::VirtualBox, c.get(i + 1)?.clone(), Vec::new()));
     }
     None
 }
@@ -454,26 +476,30 @@ pub fn classify(exe: &Path, argv: &[String], files: &[PathBuf], homes: &Homes) -
         return by_files().filter(|(k, _, _)| matches!(k, Kind::Docker | Kind::OrbStack));
     }
     match base {
-        "com.apple.Virtualization.VirtualMachine" => {
-            by_files().or_else(|| Some((Kind::Other, disk_name(files).unwrap_or_default(), None)))
-        }
-        "com.docker.krun" => Some((Kind::Docker, String::new(), None)),
+        "com.apple.Virtualization.VirtualMachine" => by_files().or_else(|| {
+            Some((
+                Kind::Other,
+                disk_name(files).unwrap_or_default(),
+                Vec::new(),
+            ))
+        }),
+        "com.docker.krun" => Some((Kind::Docker, String::new(), Vec::new())),
         "prl_vm_app" => by_args()
             .or_else(by_files)
-            .or_else(|| Some((Kind::Parallels, String::new(), None))),
-        "vmware-vmx" => by_args().or_else(|| Some((Kind::Vmware, String::new(), None))),
+            .or_else(|| Some((Kind::Parallels, String::new(), Vec::new()))),
+        "vmware-vmx" => by_args().or_else(|| Some((Kind::Vmware, String::new(), Vec::new()))),
         "VBoxHeadless" | "VirtualBoxVM" => {
             let name = flag_value(argv, "--comment")
                 .or_else(|| flag_value(argv, "--startvm"))
                 .unwrap_or_default();
-            Some((Kind::VirtualBox, name, None))
+            Some((Kind::VirtualBox, name, Vec::new()))
         }
         _ if exe_text.contains("/UTM.app/") => {
             let name = match by_args().or_else(by_files) {
                 Some((Kind::Utm, n, _)) => n,
                 _ => flag_value(argv, "-name").unwrap_or_default(),
             };
-            Some((Kind::Utm, name, None))
+            Some((Kind::Utm, name, Vec::new()))
         }
         // qemu-system-*, krunkit: a Lima, Colima or Podman VM, or one of
         // their own.
@@ -483,7 +509,7 @@ pub fn classify(exe: &Path, argv: &[String], files: &[PathBuf], homes: &Homes) -
                 .filter(|n| !n.is_empty())
                 .or_else(|| disk_name(files))
                 .unwrap_or_default();
-            Some((Kind::Qemu, name, None))
+            Some((Kind::Qemu, name, Vec::new()))
         }),
     }
 }
@@ -507,13 +533,13 @@ pub fn running() -> Vec<Vm> {
         } else {
             Vec::new()
         };
-        let Some((kind, name, home)) = classify(&exe, &argv, &files, &homes) else {
+        let Some((kind, name, env)) = classify(&exe, &argv, &files, &homes) else {
             continue;
         };
         let vm = Vm {
             kind,
             name,
-            home,
+            env,
             pid,
             started: procs::start_time(pid).unwrap_or(0),
             memory: procs::footprint(pid).unwrap_or(0),
@@ -564,11 +590,13 @@ pub fn stopped(running: &[Vm]) -> Vec<Vm> {
     }
     for inst in dirs(&homes.lima, "lima.yaml") {
         let mut vm = Vm::stopped(Kind::Lima, &inst);
-        vm.home = (homes.lima != homes.home.join(".lima")).then(|| homes.lima.clone());
+        vm.env = lima_env(&homes);
         push(vm);
     }
-    for n in podman_machines(&homes.home) {
-        push(Vm::stopped(Kind::Podman, &n));
+    for (n, provider) in podman_machines(&homes.home) {
+        let mut vm = Vm::stopped(Kind::Podman, &n);
+        vm.env = podman_env(&provider);
+        push(vm);
     }
     if apps::installed(DOCKER_APP) {
         push(Vm::stopped(Kind::Docker, ""));
@@ -582,8 +610,8 @@ pub fn stopped(running: &[Vm]) -> Vec<Vm> {
 /// Podman's machines, by their config: `<name>.json` per provider directory
 /// (applehv, libkrun, qemu), under ~/.local/share (Podman 5) or ~/.config
 /// (Podman 4).
-fn podman_machines(home: &Path) -> Vec<String> {
-    let mut names: Vec<String> = Vec::new();
+fn podman_machines(home: &Path) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = Vec::new();
     for base in [
         ".local/share/containers/podman/machine",
         ".config/containers/podman/machine",
@@ -596,6 +624,7 @@ fn podman_machines(home: &Path) -> Vec<String> {
             if !provider.path().is_dir() {
                 continue;
             }
+            let prov = provider.file_name().to_string_lossy().into_owned();
             for e in std::fs::read_dir(provider.path())
                 .into_iter()
                 .flatten()
@@ -603,15 +632,15 @@ fn podman_machines(home: &Path) -> Vec<String> {
             {
                 let n = e.file_name().to_string_lossy().into_owned();
                 if let Some(name) = n.strip_suffix(".json") {
-                    if !names.iter().any(|x| x == name) {
-                        names.push(name.to_string());
+                    if !found.iter().any(|(x, _)| x == name) {
+                        found.push((name.to_string(), prov.clone()));
                     }
                 }
             }
         }
     }
-    names.sort();
-    names
+    found.sort();
+    found
 }
 
 // ---------------------------------------------------------------- actions
@@ -645,14 +674,6 @@ fn tool(name: &str) -> Result<String, String> {
     procs::which(name)
         .map(|p| p.to_string_lossy().into_owned())
         .ok_or_else(|| format!("{name} not found on PATH"))
-}
-
-/// The environment a Lima instance's `limactl` needs.
-fn lima_env(vm: &Vm) -> Vec<(String, String)> {
-    vm.home
-        .iter()
-        .map(|h| ("LIMA_HOME".to_string(), h.to_string_lossy().into_owned()))
-        .collect()
 }
 
 fn run(
@@ -737,7 +758,7 @@ pub fn act(vm: &Vm, verb: Verb) -> Result<(), String> {
         }
         Kind::Lima => {
             let limactl = tool("limactl")?;
-            let env = lima_env(vm);
+            let env = vm.env.clone();
             match verb {
                 Verb::Stop => run(&limactl, &["stop", n], &env, STOP_LIMIT),
                 Verb::Kill => run(&limactl, &["stop", "--force", n], &env, STOP_LIMIT),
@@ -816,8 +837,9 @@ pub fn act(vm: &Vm, verb: Verb) -> Result<(), String> {
         },
         Kind::Podman => {
             let podman = tool("podman")?;
+            let env = &vm.env;
             match verb {
-                Verb::Stop => run(&podman, &["machine", "stop", n], &[], STOP_LIMIT),
+                Verb::Stop => run(&podman, &["machine", "stop", n], env, STOP_LIMIT),
                 Verb::Kill => {
                     procs::terminate(vm.pid, KILL_GRACE);
                     // Its launcher and network proxy outlive a killed VM.
@@ -828,16 +850,16 @@ pub fn act(vm: &Vm, verb: Verb) -> Result<(), String> {
                     let _ = run(
                         &podman,
                         &["machine", "stop", n],
-                        &[],
+                        env,
                         Duration::from_secs(30),
                     );
                     Ok(())
                 }
                 Verb::Restart => {
-                    run(&podman, &["machine", "stop", n], &[], STOP_LIMIT)?;
-                    detach(&[], &[&podman, "machine", "start", n])
+                    run(&podman, &["machine", "stop", n], env, STOP_LIMIT)?;
+                    detach(env, &[&podman, "machine", "start", n])
                 }
-                Verb::Start => detach(&[], &[&podman, "machine", "start", n]),
+                Verb::Start => detach(env, &[&podman, "machine", "start", n]),
             }
         }
         _ => Err(format!(
@@ -862,15 +884,15 @@ fn sh_quote(s: &str) -> String {
 /// The command line that opens a shell in the VM, for a terminal to run.
 pub fn shell_command(vm: &Vm) -> Option<String> {
     let n = sh_quote(&vm.name);
+    // The manager's environment first: `LIMA_HOME=… limactl shell …`.
+    let env: String = vm
+        .env
+        .iter()
+        .map(|(k, v)| format!("{k}={} ", sh_quote(v)))
+        .collect();
     Some(match vm.kind {
         Kind::Colima => format!("colima ssh -p {n}"),
-        Kind::Lima => match &vm.home {
-            Some(h) => format!(
-                "LIMA_HOME={} limactl shell {n}",
-                sh_quote(&h.to_string_lossy())
-            ),
-            None => format!("limactl shell {n}"),
-        },
+        Kind::Lima => format!("{env}limactl shell {n}"),
         // The Docker VM's own namespaces, from a throwaway privileged container.
         Kind::Docker => {
             // Docker Desktop's context: another engine (Colima's) may be the
@@ -878,7 +900,7 @@ pub fn shell_command(vm: &Vm) -> Option<String> {
             "docker --context desktop-linux run -it --rm --privileged --pid=host alpine nsenter -t 1 -m -u -n -i sh".into()
         }
         Kind::OrbStack => "orb".into(),
-        Kind::Podman => format!("podman machine ssh {n}"),
+        Kind::Podman => format!("{env}podman machine ssh {n}"),
         _ => return None,
     })
 }
@@ -929,7 +951,12 @@ mod tests {
     }
 
     fn found(kind: Kind, name: &str) -> Option<Found> {
-        Some((kind, name.to_string(), None))
+        Some((kind, name.to_string(), Vec::new()))
+    }
+
+    /// A Podman machine, with the provider its CLI needs.
+    fn podman(name: &str, provider: &str) -> Option<Found> {
+        Some((Kind::Podman, name.to_string(), podman_env(provider)))
     }
 
     #[test]
@@ -976,7 +1003,7 @@ mod tests {
             Some((
                 Kind::Lima,
                 "vm1".into(),
-                Some(PathBuf::from("/Volumes/x/lima"))
+                vec![("LIMA_HOME".into(), "/Volumes/x/lima".into())]
             ))
         );
         assert_eq!(
@@ -1032,7 +1059,7 @@ mod tests {
             found(Kind::OrbStack, "")
         );
         let disk = "/home/me/.local/share/containers/podman/machine/applehv/podman-machine-default-arm64.raw";
-        assert_eq!(vz(&[disk]), found(Kind::Podman, "podman-machine-default"));
+        assert_eq!(vz(&[disk]), podman("podman-machine-default", "applehv"));
         // libkrun: krunkit, the disk in its arguments.
         let krunkit = Path::new("/opt/homebrew/bin/krunkit");
         let argv = vec![
@@ -1045,7 +1072,7 @@ mod tests {
         ];
         assert_eq!(
             classify(krunkit, &argv, &[], &homes()),
-            found(Kind::Podman, "podman-machine-dev")
+            podman("podman-machine-dev", "libkrun")
         );
     }
 
@@ -1186,8 +1213,14 @@ mod tests {
             shell_command(&vm).as_deref(),
             Some("colima ssh -p 'it'\\''s mine'")
         );
+        let mut pod = Vm::stopped(Kind::Podman, "minbar-krun");
+        pod.env = podman_env("libkrun");
+        assert_eq!(
+            shell_command(&pod).as_deref(),
+            Some("CONTAINERS_MACHINE_PROVIDER=libkrun podman machine ssh minbar-krun")
+        );
         let mut lima = Vm::stopped(Kind::Lima, "dev");
-        lima.home = Some(PathBuf::from("/Volumes/x/lima"));
+        lima.env = vec![("LIMA_HOME".into(), "/Volumes/x/lima".into())];
         assert_eq!(
             shell_command(&lima).as_deref(),
             Some("LIMA_HOME=/Volumes/x/lima limactl shell dev")
@@ -1214,7 +1247,13 @@ mod tests {
             "",
         )
         .unwrap();
-        assert_eq!(podman_machines(&home), ["dev", "old"]);
+        assert_eq!(
+            podman_machines(&home),
+            [
+                ("dev".to_string(), "applehv".to_string()),
+                ("old".to_string(), "qemu".to_string())
+            ]
+        );
         let _ = std::fs::remove_dir_all(&home);
         assert!(podman_machines(&home).is_empty());
     }
@@ -1246,7 +1285,7 @@ mod tests {
                 "/private/tmp/podman/minbar-test.log",
                 &format!("{dir}/minbar-test-arm64.raw"),
             ]),
-            found(Kind::Podman, "minbar-test")
+            podman("minbar-test", "applehv")
         );
     }
 }

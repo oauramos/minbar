@@ -744,7 +744,7 @@ mod tests {
         Vm {
             kind,
             name: "default".into(),
-            home: None,
+            env: Vec::new(),
             pid: 7,
             started,
             memory: 1 << 30,
