@@ -77,3 +77,9 @@
 {"name": "agents remove (nothing installed)", "args": ["agents", "remove"], "stdin": "", "env": {}, "files": {}}
 {"name": "tray unknown icon", "args": ["tray", "bogus"], "stdin": "", "env": {}, "files": {}}
 {"name": "tray bad verb", "args": ["tray", "wifi", "maybe"], "stdin": "", "env": {}, "files": {}}
+{"name": "items unknown item", "args": ["items", "bogus"], "stdin": "", "env": {}, "files": {}}
+{"name": "items bad verb", "args": ["items", "clock", "maybe"], "stdin": "", "env": {}, "files": {}}
+{"name": "hide unknown item", "args": ["hide", "bogus"], "stdin": "", "env": {}, "files": {}}
+{"name": "vms unknown verb", "args": ["vms", "pause", "x"], "stdin": "", "env": {}, "files": {}}
+{"name": "vms stop without a vm", "args": ["vms", "stop"], "stdin": "", "env": {}, "files": {}}
+{"name": "vms show bad mode", "args": ["vms", "show", "maybe"], "stdin": "", "env": {}, "files": {}}

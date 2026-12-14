@@ -221,13 +221,14 @@ the app would not stop.
 The item counts every virtual machine on the Mac, read from its processes: no tool runs to look. Each
 VM that Virtualization.framework runs has a process of its own that keeps the VM's disk open, and the
 disk's path names the manager and the VM; the others run a VMM MinBar knows by name (`krunkit`,
-`qemu-system-*`, Parallels' `prl_vm_app`, `vmware-vmx`, `VBoxHeadless`).
+`qemu-system-*`, Parallels' `prl_vm_app`, `vmware-vmx`, `VBoxHeadless`). OrbStack and Docker Desktop's
+Docker VMM have VMMs of their own: the process of their app that holds the VM's disk is the VM.
 
 | Manager | Shell | Stop | Kill (forced) | Start |
 |---|---|---|---|---|
 | Colima | `colima ssh -p P` | `colima stop -p P` | `colima stop --force -p P` | `colima start -p P` |
 | Lima | `limactl shell I` | `limactl stop I` | `limactl stop --force I` | `limactl start I` |
-| Docker Desktop | `nsenter` into its VM | `docker desktop stop`, or the app quits | its VM and its processes killed | `docker desktop start`, or the app opens |
+| Docker Desktop | `nsenter` into its VM (context `desktop-linux`) | `docker desktop stop`, or the app quits | its VM and its processes killed | `docker desktop start`, or the app opens |
 | OrbStack | `orb` | `orb stop` | its VM killed, then `orb stop` | `orb start` |
 | Podman | `podman machine ssh N` | `podman machine stop N` | its VM killed, then `podman machine stop N` | `podman machine start N` |
 

@@ -11,7 +11,7 @@ nothing reaches your settings, your agents or the running bar.
 
 ## cli/
 
-79 cases of the `minbar` CLI: every verb that does not change the system (help, version, layout,
+85 cases of the `minbar` CLI: every verb that does not change the system (help, version, layout,
 font-size, workspaces count and rules, the error paths, the agents and hooks status, the passthrough…),
 with the files each one leaves in `$HOME` and the commands it sends to the bar.
 
@@ -29,11 +29,14 @@ On `native-bar` the cases were recorded again from the Rust CLI after 73 of the 
 shell recording: the other 4 are the usage text, changed on purpose (the bar is no longer SketchyBar, and
 `minbar font` is gone with the fonts it installed). On `minbar tray` they were recorded again for the same
 reason (the usage and `toggle`'s list name the new icons), with two cases of its own: `tray`'s error
-paths. The list itself is left out: it says which apps this Mac has.
+paths. The list itself is left out: it says which apps this Mac has. On `minbar items` and `minbar vms`
+they were recorded again from the Rust CLI once more (the usage names the new verbs), with six cases of
+their own: the error paths of `items`, `hide <item>` and `vms`. Their lists are left out too: they say
+what this Mac has and runs.
 
 ```sh
 cargo build -p minbar -p mb-tools
-rust-anything app replay verify/cli --build "../../target/debug/xtask verify-run cli rust"   # 79/79
+rust-anything app replay verify/cli --build "../../target/debug/xtask verify-run cli rust"   # 85/85
 # re-record from the shell CLI (a checkout of v0.2.2):
 SHELL_MINBAR=~/src/minbar-0.2.2/bin/minbar rust-anything app record verify/cli \
   --inputs verify/cli/cases.jsonl --fresh home --no-traps --timeout 20 --name minbar \

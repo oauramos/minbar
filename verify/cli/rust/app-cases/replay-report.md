@@ -2,7 +2,7 @@
 
 Build: `../../target/debug/xtask verify-run cli rust`
 
-Passed: 79/79
+Passed: 85/85
 
 Fallback rate: not reported by this build
 

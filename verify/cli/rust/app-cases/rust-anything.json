@@ -93,6 +93,12 @@
     "passthrough-set",
     "agents-remove-nothing-installed",
     "tray-unknown-icon",
-    "tray-bad-verb"
+    "tray-bad-verb",
+    "items-unknown-item",
+    "items-bad-verb",
+    "hide-unknown-item",
+    "vms-unknown-verb",
+    "vms-stop-without-a-vm",
+    "vms-show-bad-mode"
   ]
 }

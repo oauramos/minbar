@@ -50,19 +50,23 @@
       "wild": []
     },
     "h": {
-      "digest": "01f31690f34e1ba1bf588814d3548b1ed7161866359e8cdeeb32abc033229566",
+      "digest": "074801572ef2414705d610423021a8a95a0d6d2ca816e0a9d37d8dc804dbaa9f",
       "wild": []
     },
     "help": {
-      "digest": "12131fc7016c0e60b600e721eea1331b88976379c617bbb1fe28122c63d724c1",
+      "digest": "e07ff086b369ee58bb35f082a23f55d5b84b09f9f0aac9e51be41b1d97c3fc15",
       "wild": []
     },
     "help-2": {
-      "digest": "1edcadd2f417c1d4bb54e0ca8bff83e073d19590d2c42414dbb92d1711dab7c3",
+      "digest": "34ab0c88c90bb94e6745bd90067d0ad0c4c54daaac7da508626b1d308b16975d",
       "wild": []
     },
     "hide-needs-a-bar": {
       "digest": "476a10847095b64b457c9d2128d3797535c5e091ef8d410c7bc2c390e73b5ae1",
+      "wild": []
+    },
+    "hide-unknown-item": {
+      "digest": "0f7618160df69ea3baea4e8ebc5fa9af781d14b63ee330dbc8e202f1cd9654b5",
       "wild": []
     },
     "hooks-bad": {
@@ -83,6 +87,14 @@
     },
     "inspect-needs-a-bar": {
       "digest": "1192198573f4ff3b2267508c7e066467176929445a270416ba7a2eccb6684b41",
+      "wild": []
+    },
+    "items-bad-verb": {
+      "digest": "3041ff0dcd04fe613ff10173e14c742879693bafc8f6eb51993478a3f1fc7f45",
+      "wild": []
+    },
+    "items-unknown-item": {
+      "digest": "057ea307366131eb6b8b37bf2d38790530d960a9aae0fa03ffc2bc5f54783516",
       "wild": []
     },
     "layout": {
@@ -166,7 +178,7 @@
       "wild": []
     },
     "no-verb-off-a-terminal": {
-      "digest": "97ba5dc03f67dce403deae1d38d81eed36128bbb0963a2ce745ddb4e236b100b",
+      "digest": "1d8db8bfac4c3921aba1445da45f20c6f179d591b101e27115837d928c86d95a",
       "wild": []
     },
     "passthrough-query-bar": {
@@ -231,6 +243,18 @@
     },
     "version-5": {
       "digest": "848809ad74fe2587b48b57bda38de696e066c1e9ed4939f8774ad899d04cc680",
+      "wild": []
+    },
+    "vms-show-bad-mode": {
+      "digest": "bf57c0e42dcaa462fb32bfc37d30cefd0972636a04a9914d5a8392ef332a41bf",
+      "wild": []
+    },
+    "vms-stop-without-a-vm": {
+      "digest": "e0a3be6e47cf363688bb14efc6ff213da2b5e6a0a7397baf6f31abeee7ae6817",
+      "wild": []
+    },
+    "vms-unknown-verb": {
+      "digest": "9e4a95537ee351a81d054faac7194ac487036b094beb837da19bf62d0312299c",
       "wild": []
     },
     "vol-1": {

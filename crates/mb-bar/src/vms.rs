@@ -77,7 +77,7 @@ pub(crate) struct VmState {
     pub busy: HashMap<String, (Verb, i64)>,
     scanning: bool,
     follow: u32,
-    /// The item's look last sent, so an unchanged poll sends nothing.
+    /// The item's batch last sent, so an unchanged poll sends nothing.
     drawn: Vec<String>,
 }
 
@@ -148,6 +148,27 @@ fn item_look(running: &[Vm], now: i64, stale_hours: u64) -> Vec<String> {
         _ => p.extend(["label.drawing=on".into(), "label=...".into()]),
     }
     p
+}
+
+/// The item's batch: its look, and under `auto` (`mode`) whether it, its box
+/// and its spacer are drawn: while a VM runs, or while its menu is open.
+fn item_batch(running: &[Vm], now: i64, stale_hours: u64, mode: &str, menu_open: bool) -> Batch {
+    let mut b = Batch::new();
+    b.set("vms", item_look(running, now, stale_hours));
+    if mode == "auto" {
+        let on = !running.is_empty() || menu_open;
+        let draw = format!("drawing={}", if on { "on" } else { "off" });
+        for item in [
+            "vms",
+            "vms_box",
+            "vms_box.cap.l",
+            "vms_box.cap.r",
+            "vms.sep",
+        ] {
+            b.set(item, [draw.clone()]);
+        }
+    }
+    b
 }
 
 impl Daemon {
@@ -243,35 +264,17 @@ impl Daemon {
     }
 
     fn draw_vms(&mut self) {
-        let mut look = item_look(&self.vm.running, now(), self.settings.vms_stale);
-        if self.settings.vms == "auto" {
-            let on = !self.vm.running.is_empty() || self.vm.view.is_some();
-            look.push(format!("drawing={}", if on { "on" } else { "off" }));
-        }
-        if look == self.vm.drawn {
+        let b = item_batch(
+            &self.vm.running,
+            now(),
+            self.settings.vms_stale,
+            &self.settings.vms,
+            self.vm.view.is_some(),
+        );
+        if b.args == self.vm.drawn {
             return;
         }
-        self.vm.drawn = look.clone();
-        let mut b = Batch::new();
-        match look.last().and_then(|l| l.strip_prefix("drawing=")) {
-            // `auto`: the item, its box and its spacer come and go together.
-            Some(d) => {
-                let draw = format!("drawing={d}");
-                b.set("vms", look[..look.len() - 1].to_vec());
-                for item in [
-                    "vms",
-                    "vms_box",
-                    "vms_box.cap.l",
-                    "vms_box.cap.r",
-                    "vms.sep",
-                ] {
-                    b.set(item, [draw.clone()]);
-                }
-            }
-            None => {
-                b.set("vms", look);
-            }
-        }
+        self.vm.drawn = b.args.clone();
         self.send(&b);
     }
 
@@ -746,6 +749,32 @@ mod tests {
             started,
             memory: 1 << 30,
         }
+    }
+
+    #[test]
+    fn auto_shows_the_item_while_a_vm_runs() {
+        let drawing = |b: &Batch| -> Vec<String> {
+            b.args
+                .iter()
+                .filter(|a| a.starts_with("drawing="))
+                .cloned()
+                .collect()
+        };
+        let one = [vm(Kind::Colima, 0)];
+        // `on`: never hidden.
+        assert!(drawing(&item_batch(&[], 0, 12, "on", false)).is_empty());
+        // `auto`: off with no VM, on with one, on while the menu is open.
+        let off = item_batch(&[], 0, 12, "auto", false);
+        assert_eq!(drawing(&off), vec!["drawing=off".to_string(); 5]);
+        assert!(off.args.iter().any(|a| a == "vms.sep"));
+        assert_eq!(
+            drawing(&item_batch(&one, 0, 12, "auto", false)),
+            vec!["drawing=on".to_string(); 5]
+        );
+        assert_eq!(
+            drawing(&item_batch(&[], 0, 12, "auto", true)),
+            vec!["drawing=on".to_string(); 5]
+        );
     }
 
     #[test]

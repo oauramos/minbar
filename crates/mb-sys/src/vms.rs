@@ -5,11 +5,13 @@
 //! service of its own, `com.apple.Virtualization.VirtualMachine` (Colima and
 //! Lima with vz, Docker Desktop, OrbStack, Podman's applehv, UTM's Apple mode,
 //! Tart), and that process keeps the VM's disk open: the disk's path names the
-//! manager and the VM. The rest run a VMM of their own (krunkit, Docker's
-//! `com.docker.krun`, `qemu-system-*`, UTM's QEMULauncher, Parallels'
-//! `prl_vm_app`, VMware's `vmware-vmx`, VirtualBox's `VBoxHeadless`), named
-//! by their disk or their arguments. Launchers (`limactl`, `vfkit`) are not
-//! VMs: their VM is the XPC service they start.
+//! manager and the VM. The rest run a VMM of their own (krunkit,
+//! `qemu-system-*`, UTM's QEMULauncher, Parallels' `prl_vm_app`, VMware's
+//! `vmware-vmx`, VirtualBox's `VBoxHeadless`), named by their disk or their
+//! arguments. OrbStack's VMM is its own (not Virtualization.framework), and so
+//! is Docker Desktop's Docker VMM: any of their apps' processes that holds
+//! their VM's disk open is the VM, whatever it is called. Launchers
+//! (`limactl`, `vfkit`) are not VMs: their VM is the XPC service they start.
 //!
 //! Stopping, starting and the rest go through each manager's own CLI (or its
 //! app), off the polling path: they block for up to minutes.
@@ -254,9 +256,11 @@ fn colima_profile(inst: &str) -> String {
     }
 }
 
-/// `podman-machine-default-arm64.raw` → `podman-machine-default`.
+/// `podman-machine-default-arm64.raw` → `podman-machine-default`; its EFI
+/// variable store, `efi-bl-podman-machine-default`, the first file its VM
+/// opens, names it too.
 fn machine_name(file: &str) -> String {
-    let mut s = file.to_string();
+    let mut s = file.strip_prefix("efi-bl-").unwrap_or(file).to_string();
     for ext in [".zst", ".xz", ".gz"] {
         if let Some(t) = s.strip_suffix(ext) {
             s = t.to_string();
@@ -305,11 +309,19 @@ fn from_path(p: &Path, homes: &Homes) -> Option<Found> {
         let home = (homes.lima != homes.home.join(".lima")).then(|| homes.lima.clone());
         return Some((Kind::Lima, inst, home));
     }
-    if c.iter().any(|s| s == "com.docker.docker") {
+    // Docker Desktop's disk (Docker.raw, or .qcow2), not the logs and
+    // settings its app keeps open in the same container.
+    let file = c.last().map(String::as_str).unwrap_or("");
+    if c.iter().any(|s| s == "com.docker.docker")
+        && (c.windows(2).any(|w| w[0] == "Data" && w[1] == "vms") || file.starts_with("Docker."))
+    {
         return Some((Kind::Docker, String::new(), None));
     }
+    // OrbStack's: data.img (data.img.raw), under ~/.orbstack or its group
+    // container (<team id>.dev.orbstack); not its logs.
     if c.iter()
         .any(|s| s == ".orbstack" || s.ends_with(".dev.orbstack"))
+        && file.starts_with("data.img")
     {
         return Some((Kind::OrbStack, String::new(), None));
     }
@@ -381,34 +393,45 @@ fn flag_value(argv: &[String], flag: &str) -> Option<String> {
         .cloned()
 }
 
+/// A process of Docker Desktop's or OrbStack's app: their VMMs are their
+/// own, under names that change between releases (`com.docker.krun`, then
+/// Docker VMM's; OrbStack's helper), so it is the disk they hold that tells.
+fn app_vmm(exe: &Path) -> bool {
+    let p = exe.to_string_lossy();
+    p.contains("/Docker.app/Contents/") || p.contains("/OrbStack.app/Contents/")
+}
+
 /// Is a process with this executable a VM (or a VM's own VMM) worth asking
 /// for its arguments and files? Cheap: the polling path asks it of every pid.
 pub fn candidate(exe: &Path) -> bool {
     let Some(base) = exe.file_name().and_then(|b| b.to_str()) else {
         return false;
     };
-    matches!(
-        base,
-        "com.apple.Virtualization.VirtualMachine"
-            | "QEMULauncher"
-            | "krunkit"
-            | "com.docker.krun"
-            | "prl_vm_app"
-            | "vmware-vmx"
-            | "VBoxHeadless"
-            | "VirtualBoxVM"
-    ) || base.starts_with("qemu-system-")
+    app_vmm(exe)
+        || matches!(
+            base,
+            "com.apple.Virtualization.VirtualMachine"
+                | "QEMULauncher"
+                | "krunkit"
+                | "com.docker.krun"
+                | "prl_vm_app"
+                | "vmware-vmx"
+                | "VBoxHeadless"
+                | "VirtualBoxVM"
+        )
+        || base.starts_with("qemu-system-")
 }
 
 /// Does `classify` need the files it holds open (the VMMs that name their
 /// disk only there)?
 fn wants_files(exe: &Path) -> bool {
-    exe.file_name().and_then(|b| b.to_str()).is_some_and(|b| {
-        matches!(
-            b,
-            "com.apple.Virtualization.VirtualMachine" | "QEMULauncher" | "krunkit"
-        ) || b.starts_with("qemu-system-")
-    })
+    app_vmm(exe)
+        || exe.file_name().and_then(|b| b.to_str()).is_some_and(|b| {
+            matches!(
+                b,
+                "com.apple.Virtualization.VirtualMachine" | "QEMULauncher" | "krunkit"
+            ) || b.starts_with("qemu-system-")
+        })
 }
 
 /// Which VM a process is, from its executable, its arguments and the files
@@ -426,6 +449,10 @@ pub fn classify(exe: &Path, argv: &[String], files: &[PathBuf], homes: &Homes) -
             .find_map(|p| from_path(&p, homes))
     };
     let exe_text = exe.to_string_lossy();
+    if app_vmm(exe) && base != "com.docker.krun" {
+        // Only the one holding its VM's disk is the VM.
+        return by_files().filter(|(k, _, _)| matches!(k, Kind::Docker | Kind::OrbStack));
+    }
     match base {
         "com.apple.Virtualization.VirtualMachine" => {
             by_files().or_else(|| Some((Kind::Other, disk_name(files).unwrap_or_default(), None)))
@@ -475,7 +502,8 @@ pub fn running() -> Vec<Vm> {
         }
         let argv = procs::argv(pid).unwrap_or_default();
         let files = if wants_files(&exe) {
-            procs::open_files(pid, 64)
+            // An app's VMM opens its logs and sockets first.
+            procs::open_files(pid, if app_vmm(&exe) { 512 } else { 64 })
         } else {
             Vec::new()
         };
@@ -539,21 +567,8 @@ pub fn stopped(running: &[Vm]) -> Vec<Vm> {
         vm.home = (homes.lima != homes.home.join(".lima")).then(|| homes.lima.clone());
         push(vm);
     }
-    let machines = homes.home.join(".config/containers/podman/machine");
-    for provider in std::fs::read_dir(&machines).into_iter().flatten().flatten() {
-        let mut names: Vec<String> = std::fs::read_dir(provider.path())
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter_map(|e| {
-                let n = e.file_name().to_string_lossy().into_owned();
-                n.strip_suffix(".json").map(str::to_string)
-            })
-            .collect();
-        names.sort();
-        for n in names {
-            push(Vm::stopped(Kind::Podman, &n));
-        }
+    for n in podman_machines(&homes.home) {
+        push(Vm::stopped(Kind::Podman, &n));
     }
     if apps::installed(DOCKER_APP) {
         push(Vm::stopped(Kind::Docker, ""));
@@ -562,6 +577,41 @@ pub fn stopped(running: &[Vm]) -> Vec<Vm> {
         push(Vm::stopped(Kind::OrbStack, ""));
     }
     out
+}
+
+/// Podman's machines, by their config: `<name>.json` per provider directory
+/// (applehv, libkrun, qemu), under ~/.local/share (Podman 5) or ~/.config
+/// (Podman 4).
+fn podman_machines(home: &Path) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for base in [
+        ".local/share/containers/podman/machine",
+        ".config/containers/podman/machine",
+    ] {
+        for provider in std::fs::read_dir(home.join(base))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if !provider.path().is_dir() {
+                continue;
+            }
+            for e in std::fs::read_dir(provider.path())
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
+                let n = e.file_name().to_string_lossy().into_owned();
+                if let Some(name) = n.strip_suffix(".json") {
+                    if !names.iter().any(|x| x == name) {
+                        names.push(name.to_string());
+                    }
+                }
+            }
+        }
+    }
+    names.sort();
+    names
 }
 
 // ---------------------------------------------------------------- actions
@@ -639,6 +689,31 @@ fn kill_app(bundle_id: &str) {
             procs::terminate(pid, KILL_GRACE);
         }
     }
+}
+
+/// Does `argv` belong to Podman machine `name`: its disk, its EFI store or
+/// its proxy's socket (`…/<name>-arm64.raw`, `efi-bl-<name>`,
+/// `<name>-gvproxy.sock`)?
+fn names_machine(argv: &[String], name: &str) -> bool {
+    let file = format!("/{name}-");
+    let efi = format!("efi-bl-{name}");
+    argv.iter()
+        .skip(1)
+        .any(|a| a.contains(&file) || a.contains(&efi))
+}
+
+/// The processes Podman runs beside machine `name`'s VM: vfkit or krunkit,
+/// and gvproxy.
+fn podman_helpers(name: &str) -> Vec<i32> {
+    procs::all_pids()
+        .into_iter()
+        .filter(|&pid| {
+            procs::exe_of(pid)
+                .and_then(|e| e.file_name().map(|b| b.to_string_lossy().into_owned()))
+                .is_some_and(|b| matches!(b.as_str(), "vfkit" | "krunkit" | "gvproxy"))
+                && procs::argv(pid).is_some_and(|a| names_machine(&a, name))
+        })
+        .collect()
 }
 
 /// OrbStack's CLI: `orbctl`, or its short name.
@@ -745,6 +820,10 @@ pub fn act(vm: &Vm, verb: Verb) -> Result<(), String> {
                 Verb::Stop => run(&podman, &["machine", "stop", n], &[], STOP_LIMIT),
                 Verb::Kill => {
                     procs::terminate(vm.pid, KILL_GRACE);
+                    // Its launcher and network proxy outlive a killed VM.
+                    for pid in podman_helpers(n) {
+                        procs::terminate(pid, KILL_GRACE);
+                    }
                     // Its state back to stopped; the VM is gone already.
                     let _ = run(
                         &podman,
@@ -794,7 +873,9 @@ pub fn shell_command(vm: &Vm) -> Option<String> {
         },
         // The Docker VM's own namespaces, from a throwaway privileged container.
         Kind::Docker => {
-            "docker run -it --rm --privileged --pid=host alpine nsenter -t 1 -m -u -n -i sh".into()
+            // Docker Desktop's context: another engine (Colima's) may be the
+            // current one.
+            "docker --context desktop-linux run -it --rm --privileged --pid=host alpine nsenter -t 1 -m -u -n -i sh".into()
         }
         Kind::OrbStack => "orb".into(),
         Kind::Podman => format!("podman machine ssh {n}"),
@@ -912,6 +993,36 @@ mod tests {
         );
         let krun = Path::new("/Applications/Docker.app/Contents/MacOS/com.docker.krun");
         assert_eq!(classify(krun, &[], &[], &homes()), found(Kind::Docker, ""));
+        // Docker VMM under whatever name, by the disk it holds; the backend,
+        // with only logs and settings open, is not a VM.
+        let raw = PathBuf::from(
+            "/home/me/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw",
+        );
+        let log = PathBuf::from(
+            "/home/me/Library/Containers/com.docker.docker/Data/log/host/com.docker.backend.log",
+        );
+        let vmm = Path::new("/Applications/Docker.app/Contents/MacOS/com.docker.vmm");
+        let backend = Path::new("/Applications/Docker.app/Contents/MacOS/com.docker.backend");
+        assert!(candidate(vmm) && candidate(backend));
+        assert_eq!(
+            classify(vmm, &[], &[log.clone(), raw.clone()], &homes()),
+            found(Kind::Docker, "")
+        );
+        assert_eq!(
+            classify(backend, &[], std::slice::from_ref(&log), &homes()),
+            None
+        );
+        // OrbStack's own VMM: its helper, while it holds data.img.raw.
+        let helper = Path::new("/Applications/OrbStack.app/Contents/Frameworks/OrbStack Helper.app/Contents/MacOS/OrbStack Helper");
+        let img = PathBuf::from(
+            "/home/me/Library/Group Containers/HUAQ24HBR6.dev.orbstack/data/data.img.raw",
+        );
+        let vmgr_log = PathBuf::from("/home/me/.orbstack/log/vmgr.log");
+        assert_eq!(
+            classify(helper, &[], &[vmgr_log.clone(), img], &homes()),
+            found(Kind::OrbStack, "")
+        );
+        assert_eq!(classify(helper, &[], &[vmgr_log], &homes()), None);
         assert_eq!(
             vz(&["/home/me/.orbstack/data/data.img"]),
             found(Kind::OrbStack, "")
@@ -950,16 +1061,10 @@ mod tests {
         );
         // Nothing known: called after its disk.
         assert_eq!(
-            vz(&[
-                "/home/me/vms/arch/nvram.bin",
-                "/home/me/vms/arch/disk.img"
-            ]),
+            vz(&["/home/me/vms/arch/nvram.bin", "/home/me/vms/arch/disk.img"]),
             found(Kind::Other, "arch")
         );
-        assert_eq!(
-            vz(&["/home/me/vms/win11.raw"]),
-            found(Kind::Other, "win11")
-        );
+        assert_eq!(vz(&["/home/me/vms/win11.raw"]), found(Kind::Other, "win11"));
         let qemu = Path::new("/Applications/UTM.app/Contents/XPCServices/QEMUHelper.xpc/Contents/MacOS/QEMULauncher.app/Contents/MacOS/QEMULauncher");
         let files = [PathBuf::from(
             "/home/me/Library/Containers/com.utmapp.UTM/Data/Documents/Debian.utm/Data/x.qcow2",
@@ -1027,7 +1132,6 @@ mod tests {
             "/opt/homebrew/bin/limactl",
             "/opt/homebrew/bin/vfkit",
             "/usr/bin/ssh",
-            "/Applications/Docker.app/Contents/MacOS/com.docker.backend",
         ] {
             assert!(!candidate(Path::new(exe)), "{exe}");
             assert_eq!(classify(Path::new(exe), &[], &[], &homes()), None, "{exe}");
@@ -1094,6 +1198,38 @@ mod tests {
     }
 
     #[test]
+    fn podman_machines_from_their_configs() {
+        let home = std::env::temp_dir().join(format!("mb-vms-podman-{}", std::process::id()));
+        let five = home.join(".local/share/containers/podman/machine/applehv");
+        let four = home.join(".config/containers/podman/machine/qemu");
+        std::fs::create_dir_all(&five).unwrap();
+        std::fs::create_dir_all(&four).unwrap();
+        for f in ["dev.json", "dev-arm64.raw", "dev.ign", "dev.lock"] {
+            std::fs::write(five.join(f), "").unwrap();
+        }
+        std::fs::create_dir_all(five.join("cache")).unwrap();
+        std::fs::write(four.join("old.json"), "").unwrap();
+        std::fs::write(
+            home.join(".local/share/containers/podman/machine/port-alloc.dat"),
+            "",
+        )
+        .unwrap();
+        assert_eq!(podman_machines(&home), ["dev", "old"]);
+        let _ = std::fs::remove_dir_all(&home);
+        assert!(podman_machines(&home).is_empty());
+    }
+
+    #[test]
+    fn podman_helpers_by_their_arguments() {
+        let argv = |s: &str| s.split(' ').map(str::to_string).collect::<Vec<_>>();
+        // gvproxy and vfkit as Podman 5.8 starts them (ps).
+        let gv = argv("gvproxy -mtu 1500 -listen-vfkit unixgram:///tmp/podman/dev-gvproxy.sock -forward-sock /tmp/podman/dev-api.sock");
+        let vf = argv("vfkit --cpus 1 --bootloader efi,variable-store=/home/me/.local/share/containers/podman/machine/applehv/efi-bl-dev,create");
+        assert!(names_machine(&gv, "dev") && names_machine(&vf, "dev"));
+        assert!(!names_machine(&gv, "de") && !names_machine(&vf, "other"));
+    }
+
+    #[test]
     fn podman_machine_names() {
         assert_eq!(
             machine_name("podman-machine-default-arm64.raw"),
@@ -1101,5 +1237,16 @@ mod tests {
         );
         assert_eq!(machine_name("dev-amd64.qcow2.zst"), "dev");
         assert_eq!(machine_name("plain.json"), "plain");
+        assert_eq!(machine_name("efi-bl-minbar-test"), "minbar-test");
+        // What a Podman 5.8 applehv VM's XPC service holds, in order (lsof).
+        let dir = "/home/me/.local/share/containers/podman/machine/applehv";
+        assert_eq!(
+            vz(&[
+                &format!("{dir}/efi-bl-minbar-test"),
+                "/private/tmp/podman/minbar-test.log",
+                &format!("{dir}/minbar-test-arm64.raw"),
+            ]),
+            found(Kind::Podman, "minbar-test")
+        );
     }
 }
