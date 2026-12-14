@@ -47,6 +47,9 @@ let
     MINBAR_TRAY=${if cfg.tray == [ ] then "none" else lib.concatStringsSep "," cfg.tray}
     MINBAR_CLAWD=${if cfg.clawd.enable then "on" else "off"}
     MINBAR_HIDE=${if cfg.hide == [ ] then "none" else lib.concatStringsSep "," cfg.hide}
+    MINBAR_VMS=${cfg.vms.show}
+    MINBAR_VMS_STALE=${toString cfg.vms.staleHours}
+    MINBAR_TERMINAL=${cfg.terminal}
     MINBAR_NC_KEY=${toString cfg.notificationCenter.key}
     MINBAR_NC_MODS=${cfg.notificationCenter.mods}
     MINBAR_HIDE_NATIVE_BAR=${bool cfg.hideNativeMenuBar}
@@ -169,6 +172,7 @@ in
           "stats"
           "mic-cam"
           "volume"
+          "vms"
           "notifications"
           "tray"
           "battery"
@@ -178,6 +182,32 @@ in
       default = [ ];
       example = [ "notifications" ];
       description = "Items left off the bar. `minbar items` (or `minbar hide|show <item>`) overrides it at runtime.";
+    };
+    vms = {
+      show = mkOption {
+        type = types.enum [
+          "on"
+          "auto"
+          "off"
+        ];
+        default = "on";
+        description = "The running-VMs item: always, only while a VM runs, or never. `minbar vms show` overrides it at runtime.";
+      };
+      staleHours = mkOption {
+        type = types.ints.unsigned;
+        default = 12;
+        description = "Hours after which a running VM turns the item orange; 0: never.";
+      };
+    };
+    terminal = mkOption {
+      type = types.enum [
+        "auto"
+        "herdr"
+        "ghostty"
+        "terminal"
+      ];
+      default = "auto";
+      description = "Where a VM's Shell opens: a Herdr tab (herdr must be on extraPath), Ghostty, Terminal; auto: the first of them this Mac has.";
     };
     workspaces = {
       enable = mkOption {

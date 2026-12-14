@@ -147,4 +147,6 @@ fn main() {
     time("clock::format_now", warm, || {
         clock::format_now("%a %d %b  %H:%M")
     });
+    let running = time("vms::running", warm, vms::running);
+    time("vms::stopped", warm, || vms::stopped(&running));
 }

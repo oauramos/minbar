@@ -54,6 +54,15 @@ pub struct Settings {
     /// `MINBAR_HIDE`: the [`FEATURES`] left off the bar. `show_stats`,
     /// `clawd` and `workspaces` above already count it in.
     pub hidden: Vec<String>,
+    /// `MINBAR_VMS`: `on` (always drawn), `auto` (while a VM runs) or `off`;
+    /// `off` too when `MINBAR_HIDE` names `vms`.
+    pub vms: String,
+    /// `MINBAR_VMS_STALE`: hours after which a running VM is flagged as left
+    /// on (0: never).
+    pub vms_stale: u64,
+    /// `MINBAR_TERMINAL`: where a VM's shell opens: `auto`, `herdr`,
+    /// `ghostty` or `terminal`.
+    pub terminal: String,
     pub nc_key: String,
     pub nc_mods: String,
     pub hide_native_bar: bool,
@@ -75,6 +84,9 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("MINBAR_TRAY", DEFAULT_TRAY),
     ("MINBAR_CLAWD", "on"),
     ("MINBAR_HIDE", ""),
+    ("MINBAR_VMS", "on"),
+    ("MINBAR_VMS_STALE", "12"),
+    ("MINBAR_TERMINAL", "auto"),
     ("MINBAR_NC_KEY", "45"),
     ("MINBAR_NC_MODS", "ctrl,alt,cmd"),
     ("MINBAR_HIDE_NATIVE_BAR", "1"),
@@ -95,6 +107,7 @@ pub const OVERRIDE_KEYS: &[&str] = &[
     "MINBAR_FONT_SIZE",
     "MINBAR_TRAY",
     "MINBAR_HIDE",
+    "MINBAR_VMS",
 ];
 
 /// What `MINBAR_HIDE` (and `minbar items`) can leave off the bar: its name
@@ -106,6 +119,7 @@ pub const FEATURES: &[(&str, &str)] = &[
     ("stats", "System monitor"),
     ("mic-cam", "Mic / camera in use"),
     ("volume", "Volume"),
+    ("vms", "Running VMs"),
     ("notifications", "Notification bell"),
     ("tray", "Tray icons (minbar tray)"),
     ("battery", "Battery"),
@@ -208,6 +222,18 @@ impl Settings {
         } else {
             "off".to_string()
         };
+        let vms = match get("MINBAR_VMS").as_str() {
+            _ if !shown("vms") => "off",
+            "auto" => "auto",
+            "off" => "off",
+            _ => "on",
+        }
+        .to_string();
+        let terminal = match get("MINBAR_TERMINAL").as_str() {
+            t @ ("herdr" | "ghostty" | "terminal") => t,
+            _ => "auto",
+        }
+        .to_string();
         let mut s = Settings {
             variant,
             variant_raw,
@@ -220,6 +246,9 @@ impl Settings {
             tray: parse_tray(&get("MINBAR_TRAY")),
             clawd: get("MINBAR_CLAWD") == "on" && shown("clawd"),
             hidden,
+            vms,
+            vms_stale: get("MINBAR_VMS_STALE").trim().parse().unwrap_or(12),
+            terminal,
             nc_key: get("MINBAR_NC_KEY"),
             nc_mods: get("MINBAR_NC_MODS"),
             hide_native_bar: get("MINBAR_HIDE_NATIVE_BAR") == "1",
@@ -308,12 +337,42 @@ pub fn apply_overrides(raw: &mut BTreeMap<String, String>, text: &str) {
             {
                 raw.insert(k.to_string(), v.to_string());
             }
+            "MINBAR_VMS" if matches!(v, "on" | "auto" | "off") => {
+                raw.insert(k.to_string(), v.to_string());
+            }
             "MINBAR_TRAY" | "MINBAR_HIDE" if !v.is_empty() => {
                 raw.insert(k.to_string(), v.to_string());
             }
             _ => {}
         }
     }
+}
+
+/// Set `key` in layout.env to `value`, or drop it (`None`): what `minbar
+/// layout`, `tray` and `items` do, for the bar's own menus. A file left empty
+/// is removed.
+pub fn write_override(key: &str, value: Option<&str>) -> std::io::Result<()> {
+    let path = layout_env();
+    let prefix = format!("{key}=");
+    let mut text: String = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.starts_with(&prefix))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    if let Some(v) = value {
+        text.push_str(&format!("{key}={v}\n"));
+    }
+    if text.is_empty() {
+        return match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    }
+    std::fs::create_dir_all(state_dir())?;
+    let tmp = state_dir().join(format!(".layout.env.{}", std::process::id()));
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, &path)
 }
 
 /// `KEY=value` lines as bash would source them: `export`, single and double
@@ -588,6 +647,31 @@ not an assignment
         let s = Settings::from_raw(raw);
         assert!(s.hidden.is_empty() && !s.show_stats);
         assert!(FEATURES.iter().all(|(n, _)| parse_list(n) == [*n]));
+    }
+
+    #[test]
+    fn vms_settings() {
+        let defaults: BTreeMap<String, String> = DEFAULTS
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        let s = Settings::from_raw(defaults.clone());
+        assert_eq!((s.vms.as_str(), s.vms_stale), ("on", 12));
+        assert_eq!(s.terminal, "auto");
+        let mut raw = defaults.clone();
+        raw.insert("MINBAR_VMS".into(), "auto".into());
+        raw.insert("MINBAR_VMS_STALE".into(), "0".into());
+        raw.insert("MINBAR_TERMINAL".into(), "kitty".into());
+        let s = Settings::from_raw(raw.clone());
+        assert_eq!((s.vms.as_str(), s.vms_stale), ("auto", 0));
+        assert_eq!(s.terminal, "auto");
+        raw.insert("MINBAR_HIDE".into(), "vms".into());
+        assert_eq!(Settings::from_raw(raw.clone()).vms, "off");
+        raw.insert("MINBAR_VMS_STALE".into(), "soon".into());
+        assert_eq!(Settings::from_raw(raw).vms_stale, 12);
+        let mut o = BTreeMap::new();
+        apply_overrides(&mut o, "MINBAR_VMS=auto\nMINBAR_VMS=maybe\n");
+        assert_eq!(o["MINBAR_VMS"], "auto");
     }
 
     #[test]

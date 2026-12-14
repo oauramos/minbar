@@ -4,7 +4,7 @@
 
 A native macOS menu bar, in Rust (its bar engine a port of [SketchyBar](https://github.com/FelixKratz/SketchyBar)'s): sober detached boxes
 over a transparent bar, the front app's real menus on the left, AeroSpace workspaces in the middle, and
-on the right system stats, a mic/camera indicator, volume, a notification bell, quick toggles, battery,
+on the right system stats, a mic/camera indicator, volume, the running VMs, a notification bell, quick toggles, battery,
 clock and [clawd](clawd/README.md), one pixel Claude Code mascot per session.
 
 ![MinBar on a 1440p display, classic layout](docs/bar.png)
@@ -21,6 +21,10 @@ then caffeinate, Tailscale, Bluetooth, Wi-Fi and the wired link, and the clock.
 
 - **App menus**: the frontmost app's native menus, clickable, read through Accessibility.
 - **Workspaces**: shown only when [AeroSpace](https://github.com/nikitabobko/AeroSpace) is installed.
+- **VMs**: how many virtual machines run (Colima, Lima, Docker Desktop, OrbStack, Podman, and UTM,
+  Parallels, VMware, VirtualBox, Tart… counted too), orange once one has run for 12 hours. A click
+  lists them: open a shell in one, restart, stop, kill or start it; a right click stops, restarts or
+  kills them all and says how much memory they take. [More](#vms).
 - **Notification bell**: opens Notification Center (which a hidden menu bar otherwise makes unreachable)
   and counts what arrived since you last looked: 1–99, then `...`.
 - **Controls**: caffeinate, Tailscale and Proton VPN (when installed), Bluetooth, Wi-Fi, wired link;
@@ -114,6 +118,9 @@ minbar hide notifications         one item off the bar (`minbar show notificatio
 minbar items                      every item, shown or not; `minbar items volume off`, `… reset`
 minbar toggle caffeine|wifi|bluetooth|tailscale|protonvpn|nextcloud|localsend|mute
 minbar tray                       the tray icons, shown or not; `minbar tray nextcloud on`, `… reset`
+minbar vms                        the VMs running, and the ones MinBar can start
+minbar vms stop colima:default    also restart, kill, start, shell; `all` for every VM MinBar drives
+minbar vms show auto              the VM item only while a VM runs (`on`, `off`)
 minbar volume 40
 minbar font-size 14               every text on the bar, 10 to 16 (also +, -, reset)
 minbar layout variant mini        runtime overrides of minbar.conf; `minbar layout reset` undoes them
@@ -142,7 +149,10 @@ minbar --query bar                anything starting with - goes to the bar (Sket
 | `MINBAR_WORKSPACE_COUNT` | 8 (5 on mini) | workspace pills (`minbar workspaces count` overrides it) |
 | `MINBAR_TRAY` | `connection,wifi,bluetooth,tailscale,protonvpn,caffeine` | the tray icons shown, also `nextcloud` and `localsend`; `none` for no box. The bar keeps its own order and skips what is not installed (`minbar tray` overrides it) |
 | `MINBAR_CLAWD` | `on` | clawd |
-| `MINBAR_HIDE` | (none) | items left off the bar: `menus`, `workspaces`, `clawd`, `stats`, `mic-cam`, `volume`, `notifications`, `tray`, `battery`, `clock` (`minbar items` overrides it) |
+| `MINBAR_HIDE` | (none) | items left off the bar: `menus`, `workspaces`, `clawd`, `stats`, `mic-cam`, `volume`, `vms`, `notifications`, `tray`, `battery`, `clock` (`minbar items` overrides it) |
+| `MINBAR_VMS` | `on` | the VM item: `on`, `auto` (only while a VM runs), `off` (`minbar vms show` overrides it) |
+| `MINBAR_VMS_STALE` | `12` | hours after which a running VM turns the item orange; `0`: never |
+| `MINBAR_TERMINAL` | `auto` | where a VM's Shell opens: `herdr` (a tab), `ghostty`, `terminal`; `auto`: the first this Mac has |
 | `MINBAR_NC_KEY` / `MINBAR_NC_MODS` | `45` / `ctrl,alt,cmd` | the Notification Center shortcut (⌃⌥⌘N); `minbar hotkey set` after a change |
 | `MINBAR_HIDE_NATIVE_BAR` | `1` | hide the macOS menu bar (`minbar setup` applies it) |
 | `MINBAR_SIGNING_IDENTITY` | `MinBar Code Signing` | the certificate the app is signed with |
@@ -206,6 +216,29 @@ Nextcloud and LocalSend are on while they run: On starts the app in the backgrou
 as the Dock does, Settings opens its window. RustDesk is left out: it runs a system service that quitting
 the app would not stop.
 
+### VMs
+
+The item counts every virtual machine on the Mac, read from its processes: no tool runs to look. Each
+VM that Virtualization.framework runs has a process of its own that keeps the VM's disk open, and the
+disk's path names the manager and the VM; the others run a VMM MinBar knows by name (`krunkit`,
+`qemu-system-*`, Parallels' `prl_vm_app`, `vmware-vmx`, `VBoxHeadless`).
+
+| Manager | Shell | Stop | Kill (forced) | Start |
+|---|---|---|---|---|
+| Colima | `colima ssh -p P` | `colima stop -p P` | `colima stop --force -p P` | `colima start -p P` |
+| Lima | `limactl shell I` | `limactl stop I` | `limactl stop --force I` | `limactl start I` |
+| Docker Desktop | `nsenter` into its VM | `docker desktop stop`, or the app quits | its VM and its processes killed | `docker desktop start`, or the app opens |
+| OrbStack | `orb` | `orb stop` | its VM killed, then `orb stop` | `orb start` |
+| Podman | `podman machine ssh N` | `podman machine stop N` | its VM killed, then `podman machine stop N` | `podman machine start N` |
+
+Restart is the manager's own where it has one (`colima restart`, `docker desktop restart`), else stop
+then start. Rancher Desktop, UTM, Tart, Parallels, VMware Fusion, VirtualBox and any other VM are
+counted and listed with Open app: Kill all leaves them alone. Stop, Restart and Kill ask first: the row
+turns into the question, and a second click within three seconds does it.
+
+Shell opens a Herdr tab when `herdr` is on the bar's PATH (`extraPath` in Nix) and its server runs,
+else Ghostty, else Terminal.
+
 ## Nix (home-manager)
 
 ```nix
@@ -217,6 +250,7 @@ programs.minbar = {
   variant = "mini";
   tray = [ "wifi" "bluetooth" "protonvpn" "nextcloud" ];  # the tray icons shown
   hide = [ "notifications" ];  # items left off the bar
+  vms.show = "auto";  # the VM item only while a VM runs
   extraPath = [ "/opt/homebrew/bin" ];  # where aerospace / tailscale live
 };
 ```

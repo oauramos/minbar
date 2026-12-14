@@ -28,5 +28,6 @@ pub mod notifications;
 pub mod power;
 pub mod procs;
 pub mod tailscale;
+pub mod vms;
 pub mod vpn;
 pub mod watch;

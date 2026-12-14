@@ -78,6 +78,15 @@ fn argmax() -> usize {
 /// argv joined by spaces, from KERN_PROCARGS2: argc, the exec path, NUL
 /// padding, then argc strings (then the environment, ignored).
 fn cmdline_of(pid: i32, buf: &mut [u8]) -> Option<String> {
+    argv_of(pid, buf).map(|a| a.join(" "))
+}
+
+/// `pid`'s arguments (our own processes only, as for pgrep).
+pub fn argv(pid: i32) -> Option<Vec<String>> {
+    argv_of(pid, &mut vec![0u8; argmax()])
+}
+
+fn argv_of(pid: i32, buf: &mut [u8]) -> Option<Vec<String>> {
     let mut mib = [libc::CTL_KERN, libc::KERN_PROCARGS2, pid];
     let mut len = buf.len();
     // SAFETY: buf is writable for len bytes.
@@ -94,10 +103,15 @@ fn cmdline_of(pid: i32, buf: &mut [u8]) -> Option<String> {
     if rc != 0 {
         return None;
     }
-    parse_procargs(&buf[..len])
+    parse_argv(&buf[..len])
 }
 
+#[cfg(test)]
 fn parse_procargs(b: &[u8]) -> Option<String> {
+    parse_argv(b).map(|a| a.join(" "))
+}
+
+fn parse_argv(b: &[u8]) -> Option<Vec<String>> {
     let argc = i32::from_ne_bytes(b.get(..4)?.try_into().ok()?);
     let mut rest = &b[4..];
     // exec path, then its padding NULs
@@ -112,7 +126,165 @@ fn parse_procargs(b: &[u8]) -> Option<String> {
         args.push(String::from_utf8_lossy(&rest[..end]).into_owned());
         rest = &rest[end + 1..];
     }
-    Some(args.join(" "))
+    Some(args)
+}
+
+/// `struct vnode_fdinfowithpath` (sys/proc_info.h), which libc leaves out:
+/// proc_fileinfo (24 bytes), then vnode_info (vinfo_stat, 136 bytes; vi_type,
+/// vi_pad, fsid_t), then the path, MAXPATHLEN bytes.
+const PROC_PIDFDVNODEPATHINFO: libc::c_int = 2;
+const VNODE_FDINFOWITHPATH_SIZE: usize = 1200;
+/// Where vinfo_stat's vst_mode and the path sit in it.
+const VST_MODE_AT: usize = 24 + 4;
+const VIP_PATH_AT: usize = 24 + 152;
+
+/// The regular files `pid` holds open, in descriptor order, at most `limit`
+/// of them (a VM's disks are among its first descriptors; the files it
+/// shares with its guest can run into the thousands). Our own processes only.
+pub fn open_files(pid: i32, limit: usize) -> Vec<PathBuf> {
+    let fd_size = std::mem::size_of::<libc::proc_fdinfo>();
+    // SAFETY: a null buffer asks for the size needed.
+    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, std::ptr::null_mut(), 0) };
+    if n <= 0 {
+        return Vec::new();
+    }
+    // Room for a few more opened since.
+    let cap = n as usize / fd_size + 16;
+    let mut fds: Vec<libc::proc_fdinfo> = vec![
+        libc::proc_fdinfo {
+            proc_fd: 0,
+            proc_fdtype: 0
+        };
+        cap
+    ];
+    // SAFETY: fds holds cap entries, and that many bytes are passed.
+    let n = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDLISTFDS,
+            0,
+            fds.as_mut_ptr().cast(),
+            (cap * fd_size) as libc::c_int,
+        )
+    };
+    if n <= 0 {
+        return Vec::new();
+    }
+    fds.truncate(n as usize / fd_size);
+    let mut out = Vec::new();
+    let mut buf = vec![0u8; VNODE_FDINFOWITHPATH_SIZE];
+    for fd in fds {
+        if out.len() >= limit {
+            break;
+        }
+        if fd.proc_fdtype != libc::PROX_FDTYPE_VNODE as u32 {
+            continue;
+        }
+        // SAFETY: buf is as large as the flavor's struct.
+        let got = unsafe {
+            libc::proc_pidfdinfo(
+                pid,
+                fd.proc_fd,
+                PROC_PIDFDVNODEPATHINFO,
+                buf.as_mut_ptr().cast(),
+                VNODE_FDINFOWITHPATH_SIZE as libc::c_int,
+            )
+        };
+        if got as usize != VNODE_FDINFOWITHPATH_SIZE {
+            continue;
+        }
+        let mode = u16::from_ne_bytes([buf[VST_MODE_AT], buf[VST_MODE_AT + 1]]);
+        if mode & libc::S_IFMT != libc::S_IFREG {
+            continue;
+        }
+        let path = &buf[VIP_PATH_AT..];
+        let end = path.iter().position(|&c| c == 0).unwrap_or(path.len());
+        if end > 0 {
+            out.push(PathBuf::from(
+                String::from_utf8_lossy(&path[..end]).into_owned(),
+            ));
+        }
+    }
+    out
+}
+
+/// When `pid` started, Unix seconds.
+pub fn start_time(pid: i32) -> Option<u64> {
+    // SAFETY: proc_bsdinfo is plain data; zeroed is a valid value.
+    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+    // SAFETY: info is as large as the size passed.
+    let n = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            (&mut info as *mut libc::proc_bsdinfo).cast(),
+            size,
+        )
+    };
+    (n == size && info.pbi_start_tvsec > 0).then_some(info.pbi_start_tvsec)
+}
+
+/// The memory `pid` costs the machine (its physical footprint, what Activity
+/// Monitor's Memory column shows), bytes.
+pub fn footprint(pid: i32) -> Option<u64> {
+    // SAFETY: rusage_info_v4 is plain data; zeroed is a valid value.
+    let mut ri: libc::rusage_info_v4 = unsafe { std::mem::zeroed() };
+    // SAFETY: the flavor's struct, by pointer.
+    let rc = unsafe {
+        libc::proc_pid_rusage(
+            pid,
+            libc::RUSAGE_INFO_V4,
+            (&mut ri as *mut libc::rusage_info_v4).cast(),
+        )
+    };
+    (rc == 0).then_some(ri.ri_phys_footprint)
+}
+
+/// Is `pid` alive (a zombie counts as gone)?
+pub fn alive(pid: i32) -> bool {
+    if pid <= 0 {
+        return false;
+    }
+    // SAFETY: signal 0 only checks the pid.
+    if unsafe { libc::kill(pid, 0) } != 0 {
+        return false;
+    }
+    // SAFETY: proc_bsdinfo is plain data; zeroed is a valid value.
+    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+    // SAFETY: info is as large as the size passed.
+    let n = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            (&mut info as *mut libc::proc_bsdinfo).cast(),
+            size,
+        )
+    };
+    n != size || info.pbi_status != libc::SZOMB
+}
+
+/// SIGTERM `pid`, then SIGKILL if it is still there after `grace`. Only
+/// that pid; true when it is gone.
+pub fn terminate(pid: i32, grace: std::time::Duration) -> bool {
+    if pid <= 1 {
+        return false;
+    }
+    // SAFETY: kill(2) on the one pid given.
+    unsafe { libc::kill(pid, libc::SIGTERM) };
+    let until = std::time::Instant::now() + grace;
+    while alive(pid) && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if alive(pid) {
+        // SAFETY: as above.
+        unsafe { libc::kill(pid, libc::SIGKILL) };
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    !alive(pid)
 }
 
 /// Start `argv` in its own session, detached from us, stdio to /dev/null
@@ -257,6 +429,39 @@ mod tests {
         let mut short = 3i32.to_ne_bytes().to_vec();
         short.extend_from_slice(b"/x\0a\0b\0");
         assert_eq!(parse_procargs(&short), None);
+    }
+
+    #[test]
+    fn finds_its_own_open_file() {
+        let path = std::env::temp_dir().join(format!("mb-sys-open-{}", std::process::id()));
+        let file = std::fs::File::create(&path).unwrap();
+        // The kernel names it without links (/tmp is /private/tmp).
+        let want = path.canonicalize().unwrap();
+        let me = std::process::id() as i32;
+        let found = open_files(me, 4096);
+        drop(file);
+        let _ = std::fs::remove_file(&path);
+        assert!(found.contains(&want), "{} not in {found:?}", want.display());
+        assert!(open_files(me, 0).is_empty());
+        assert!(start_time(me).is_some_and(|t| t > 1_600_000_000));
+        assert!(footprint(me).is_some_and(|b| b > 0));
+        assert!(argv(me).is_some_and(|a| !a.is_empty()));
+    }
+
+    #[test]
+    fn terminates_a_child() {
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("30")
+            .spawn()
+            .unwrap();
+        let pid = child.id() as i32;
+        assert!(alive(pid));
+        // The child stays a zombie until waited for: reap it on a thread.
+        let reaper = std::thread::spawn(move || child.wait());
+        assert!(terminate(pid, std::time::Duration::from_secs(2)));
+        let _ = reaper.join();
+        assert!(!alive(pid));
+        assert!(!terminate(1, std::time::Duration::ZERO));
     }
 
     #[test]

@@ -22,9 +22,36 @@ pub fn status<S: AsRef<str>>(program: &str, args: &[S]) -> io::Result<()> {
     }
 }
 
+/// Run to completion within `timeout`, `env` added to ours; Ok when it
+/// exited 0 (a VM manager's stop or start takes a while).
+pub fn status_env(
+    program: &str,
+    args: &[&str],
+    env: &[(String, String)],
+    timeout: Duration,
+) -> io::Result<()> {
+    match run_env(program, args, env, timeout) {
+        Some((true, _)) => Ok(()),
+        Some((false, _)) => Err(io::Error::other(format!("{program} failed"))),
+        None => Err(io::Error::other(format!(
+            "{program} did not run or took too long"
+        ))),
+    }
+}
+
 fn run(program: &str, args: &[&str], timeout: Duration) -> Option<(bool, Vec<u8>)> {
+    run_env(program, args, &[], timeout)
+}
+
+fn run_env(
+    program: &str,
+    args: &[&str],
+    env: &[(String, String)],
+    timeout: Duration,
+) -> Option<(bool, Vec<u8>)> {
     let mut child = Command::new(program)
         .args(args)
+        .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

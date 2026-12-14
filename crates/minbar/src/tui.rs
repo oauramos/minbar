@@ -894,6 +894,7 @@ pub fn do_status() -> R {
     }
     rows.push(("volume", state_of("volume")));
     rows.push(("mic/cam", mic_cam_now()));
+    rows.push(("vms", crate::vms::summary()));
     for (k, v) in rows {
         println!("  {k:<10} {v}");
     }
@@ -1063,6 +1064,7 @@ pub fn do_doctor() -> R {
     }
 
     workspaces::doctor_workspaces(&mut d, &s, helper.is_some());
+    crate::vms::doctor_vms(&mut d, &s);
 
     if agent_plist(ALPHA).is_file() {
         if alpha_loaded() {
@@ -1431,6 +1433,7 @@ pub fn menu() -> R {
             "Status",
             "Doctor",
             "Controls",
+            "VMs",
             "Bar items",
             "Tray icons",
             "Layout",
@@ -1458,6 +1461,9 @@ pub fn menu() -> R {
             "Doctor" => paged("doctor"),
             "Controls" => {
                 let _ = menu_controls();
+            }
+            "VMs" => {
+                let _ = crate::vms::menu_vms();
             }
             "Bar items" => {
                 let _ = menu_items();

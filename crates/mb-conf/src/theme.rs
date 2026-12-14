@@ -21,6 +21,8 @@ pub const STAT_DISK: &str = FG;
 pub const STAT_NET: &str = MUTED;
 /// Status colours (battery): semantics, not palette.
 pub const GREEN: &str = "0xff30d158";
+/// Something left on that should not be (a VM running for days).
+pub const WARN: &str = STAT_CPU;
 pub const RED: &str = "0xffff453a";
 pub const TRANSPARENT: &str = "0x00000000";
 

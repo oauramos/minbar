@@ -44,6 +44,12 @@ pub(crate) enum RowAction {
         app: String,
         ws: String,
     },
+    /// The VM menu: a VM's row or one of its actions (`id` empty: all of
+    /// them, or the menu's own setting).
+    Vm {
+        id: String,
+        verb: crate::vms::VmVerb,
+    },
     /// A row that only informs.
     Inert,
 }
@@ -60,6 +66,9 @@ pub(crate) fn group_of(item: &str) -> Option<String> {
     }
     if item.starts_with("mic_cam.") && item != "mic_cam.sep" {
         return Some("mic_cam".into());
+    }
+    if item == "vms" || item.starts_with("vms.row.") {
+        return Some("vms".into());
     }
     None
 }
@@ -80,7 +89,7 @@ impl Daemon {
             }
             "mouse.clicked" if self.rows.contains_key(name) => {
                 let action = self.rows[name].clone();
-                self.row_clicked(action);
+                self.row_clicked(name, action);
                 true
             }
             // A row's other events (it has the daemon as helper, nothing else).
@@ -129,6 +138,9 @@ impl Daemon {
     /// popup_close: forget the menu and hide it.
     pub(crate) fn popup_close(&mut self, group: &str) {
         self.popups.open.remove(group);
+        if group == "vms" {
+            self.vm_popup_closed();
+        }
         let mut b = Batch::new();
         match group {
             "workspace" => b.set("/space\\..*/", ["popup.drawing=off"]),
@@ -159,8 +171,9 @@ impl Daemon {
         self.rows.retain(|k, _| !k.starts_with(prefix));
     }
 
-    fn row_clicked(&mut self, action: RowAction) {
+    fn row_clicked(&mut self, row: &str, action: RowAction) {
         match action {
+            RowAction::Vm { id, verb } => self.vm_row(row, id, verb),
             RowAction::Tray { item, verb } => self.tray_verb(&item, &verb),
             RowAction::Pin { owner, id, app, ws } => {
                 let (name, ids) = crate::workspaces::family(&id, &app);
@@ -188,6 +201,9 @@ mod tests {
         assert_eq!(group_of("ws_menu").as_deref(), Some("workspace"));
         assert_eq!(group_of("mic_cam.row.1").as_deref(), Some("mic_cam"));
         assert_eq!(group_of("mic_cam.sep"), None);
+        assert_eq!(group_of("vms").as_deref(), Some("vms"));
+        assert_eq!(group_of("vms.row.3").as_deref(), Some("vms"));
+        assert_eq!(group_of("vms.sep"), None);
         assert_eq!(group_of("cpu"), None);
     }
 }

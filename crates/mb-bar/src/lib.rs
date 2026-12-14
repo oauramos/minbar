@@ -26,6 +26,8 @@ mod popup;
 mod rc;
 mod spaces;
 mod stats;
+/// The VM item; `open_shell` is shared with the CLI (`minbar vms shell`).
+pub mod vms;
 
 pub mod workspaces;
 

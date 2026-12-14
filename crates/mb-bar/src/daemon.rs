@@ -135,6 +135,8 @@ pub struct Daemon {
     pub(crate) menus_again: bool,
     pub(crate) spaces_busy: bool,
     pub(crate) miccam: Option<mb_native::miccam::State>,
+    /// The VM item's last look at the VMs, and its menu.
+    pub(crate) vm: crate::vms::VmState,
     pub(crate) clawd: Option<mb_clawd::Clawd>,
     pub(crate) bar_missing: u32,
 }
@@ -166,6 +168,7 @@ impl Daemon {
             menus_again: false,
             spaces_busy: false,
             miccam: None,
+            vm: Default::default(),
             clawd: None,
             bar_missing: 0,
         };
@@ -256,6 +259,7 @@ impl Daemon {
             "clock" => self.on_clock(),
             "battery" => self.on_battery(),
             "notifications" => self.on_notifications(ev),
+            "vms" => self.on_vms(ev),
             "volume" => self.on_volume(ev),
             "mic_cam.1" | "mic_cam.2" => self.on_mic_cam(&name, ev),
             "menu_watcher" => self.on_front_app(),

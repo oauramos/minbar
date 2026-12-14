@@ -11,6 +11,7 @@ mod common;
 mod install;
 mod prompt;
 mod tui;
+mod vms;
 mod workspaces;
 
 use common::{die, Exit, R};
@@ -36,6 +37,8 @@ The running bar
   minbar items [<item> on|off|toggle | reset]  what the bar shows (no argument: the list)
   minbar toggle <caffeine|wifi|bluetooth|tailscale|protonvpn|nextcloud|localsend|mute>
   minbar tray [<icon> on|off|toggle | reset]   which icons the tray shows (no argument: the list)
+  minbar vms [stop|restart|kill|start|shell <vm|all>]   the VMs running (Colima, Lima, Docker, OrbStack, Podman…)
+  minbar vms show <on|auto|off>       the VM item: always, only while a VM runs, never
   minbar volume <0-100>
   minbar font-size [10-16 | + | - | reset]   every text on the bar, and its icons
   minbar layout [variant <classic|mini|toggle> | <stats|net|wifi-name> <on|off|toggle> | reset]
@@ -137,6 +140,7 @@ fn verbs(verb: &str, rest: &[String]) -> R {
         "layout" => tui::do_layout(&r),
         "tray" => tui::do_tray(&r),
         "items" | "item" => tui::do_items(&r),
+        "vms" | "vm" => vms::do_vms(&r),
         "font-size" | "fontsize" => {
             let mut a = vec!["font-size"];
             a.extend(&r);
