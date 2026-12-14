@@ -760,8 +760,8 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
     }
 
     // Running VMs (mb_sys::vms), between the system monitor and clawd: how
-    // many, orange once one has run past MINBAR_VMS_STALE hours; a click lists them, a right click acts on them
-    // all. Polled: a VM coming up fires no event. Its spacer is its own, so
+    // many, in white; a click lists them, a right click acts on them all.
+    // Polled: a VM coming up fires no event. Its spacer is its own, so
     // MINBAR_VMS=auto hides it with the item; `updates=on` keeps a hidden
     // item polling.
     if s.vms != "off" {
@@ -774,7 +774,7 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
             kv("update_freq", freqs.vms),
             kv("updates", "on"),
             kv("icon", crate::vms::VM_ICON),
-            kv("icon.color", MUTED),
+            kv("icon.color", FG),
             kv("icon.padding_right", 0),
             kv("label.drawing", "off"),
             kv("label.padding_left", 8),

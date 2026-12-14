@@ -1,6 +1,7 @@
 //! The VM item: how many virtual machines run (Colima, Lima, Docker Desktop,
 //! OrbStack, Podman, and whatever else Virtualization.framework or a VMM of
-//! its own runs), orange once one has run past `MINBAR_VMS_STALE` hours.
+//! its own runs). The list shows in orange the ones that have run past
+//! `MINBAR_VMS_STALE` hours; the item itself stays white.
 //!
 //! A click lists them, the stopped ones MinBar can start greyed below; a VM's
 //! row opens its actions in the same menu (Shell, Restart, Stop, Kill, or
@@ -127,24 +128,13 @@ fn busy_text(v: Verb) -> &'static str {
     }
 }
 
-/// The item's look for `running` VMs: the count, and its colour.
-fn item_look(running: &[Vm], now: i64, stale_hours: u64) -> Vec<String> {
-    let n = running.len();
-    let stale = running
-        .iter()
-        .any(|v| v.stale(now.max(0) as u64, stale_hours));
-    let color = match n {
-        0 => MUTED,
-        _ if stale => WARN,
-        _ => FG,
-    };
-    let mut p = vec![
-        format!("icon.color={color}"),
-        format!("label.color={color}"),
-    ];
-    match n {
+/// The item's look for `running` VMs: the count; the item is white
+/// whatever it counts.
+fn item_look(running: &[Vm]) -> Vec<String> {
+    let mut p = vec![format!("icon.color={FG}"), format!("label.color={FG}")];
+    match running.len() {
         0 => p.push("label.drawing=off".into()),
-        1..=99 => p.extend(["label.drawing=on".into(), format!("label={n}")]),
+        n @ 1..=99 => p.extend(["label.drawing=on".into(), format!("label={n}")]),
         _ => p.extend(["label.drawing=on".into(), "label=...".into()]),
     }
     p
@@ -152,9 +142,9 @@ fn item_look(running: &[Vm], now: i64, stale_hours: u64) -> Vec<String> {
 
 /// The item's batch: its look, and under `auto` (`mode`) whether it, its box
 /// and its spacer are drawn: while a VM runs, or while its menu is open.
-fn item_batch(running: &[Vm], now: i64, stale_hours: u64, mode: &str, menu_open: bool) -> Batch {
+fn item_batch(running: &[Vm], mode: &str, menu_open: bool) -> Batch {
     let mut b = Batch::new();
-    b.set("vms", item_look(running, now, stale_hours));
+    b.set("vms", item_look(running));
     if mode == "auto" {
         let on = !running.is_empty() || menu_open;
         let draw = format!("drawing={}", if on { "on" } else { "off" });
@@ -264,13 +254,7 @@ impl Daemon {
     }
 
     fn draw_vms(&mut self) {
-        let b = item_batch(
-            &self.vm.running,
-            now(),
-            self.settings.vms_stale,
-            &self.settings.vms,
-            self.vm.view.is_some(),
-        );
+        let b = item_batch(&self.vm.running, &self.settings.vms, self.vm.view.is_some());
         if b.args == self.vm.drawn {
             return;
         }
@@ -762,46 +746,32 @@ mod tests {
         };
         let one = [vm(Kind::Colima, 0)];
         // `on`: never hidden.
-        assert!(drawing(&item_batch(&[], 0, 12, "on", false)).is_empty());
+        assert!(drawing(&item_batch(&[], "on", false)).is_empty());
         // `auto`: off with no VM, on with one, on while the menu is open.
-        let off = item_batch(&[], 0, 12, "auto", false);
+        let off = item_batch(&[], "auto", false);
         assert_eq!(drawing(&off), vec!["drawing=off".to_string(); 5]);
         assert!(off.args.iter().any(|a| a == "vms.sep"));
         assert_eq!(
-            drawing(&item_batch(&one, 0, 12, "auto", false)),
+            drawing(&item_batch(&one, "auto", false)),
             vec!["drawing=on".to_string(); 5]
         );
         assert_eq!(
-            drawing(&item_batch(&[], 0, 12, "auto", true)),
+            drawing(&item_batch(&[], "auto", true)),
             vec!["drawing=on".to_string(); 5]
         );
     }
 
     #[test]
-    fn the_item_counts_and_warns() {
-        assert_eq!(
-            item_look(&[], 100, 12),
-            [
-                format!("icon.color={MUTED}"),
-                format!("label.color={MUTED}"),
-                "label.drawing=off".into()
-            ]
-        );
-        let now = 1_000_000;
-        let fresh = vm(Kind::Colima, now - 3600);
-        let old = vm(Kind::Lima, now - 13 * 3600);
-        let look = item_look(std::slice::from_ref(&fresh), now as i64, 12);
-        assert_eq!(look[0], format!("icon.color={FG}"));
+    fn the_item_counts_in_white() {
+        let white = [format!("icon.color={FG}"), format!("label.color={FG}")];
+        assert_eq!(item_look(&[])[..2], white);
+        assert_eq!(item_look(&[])[2], "label.drawing=off");
+        // A VM running for days changes nothing on the item.
+        let old = vm(Kind::Lima, 1);
+        let look = item_look(std::slice::from_ref(&old));
+        assert_eq!(look[..2], white);
         assert_eq!(look[3], "label=1");
-        let look = item_look(&[fresh.clone(), old.clone()], now as i64, 12);
-        assert_eq!(look[0], format!("icon.color={WARN}"));
-        assert_eq!(look[3], "label=2");
-        // MINBAR_VMS_STALE=0: never orange.
-        assert_eq!(
-            item_look(&[old], now as i64, 0)[0],
-            format!("icon.color={FG}")
-        );
-        let many: Vec<Vm> = (0..120).map(|_| fresh.clone()).collect();
-        assert_eq!(item_look(&many, now as i64, 12)[3], "label=...");
+        let many: Vec<Vm> = (0..120).map(|_| old.clone()).collect();
+        assert_eq!(item_look(&many)[3], "label=...");
     }
 }

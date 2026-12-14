@@ -22,8 +22,8 @@ then caffeinate, Tailscale, Bluetooth, Wi-Fi and the wired link, and the clock.
 - **App menus**: the frontmost app's native menus, clickable, read through Accessibility.
 - **Workspaces**: shown only when [AeroSpace](https://github.com/nikitabobko/AeroSpace) is installed.
 - **VMs**: how many virtual machines run (Colima, Lima, Docker Desktop, OrbStack, Podman, and UTM,
-  Parallels, VMware, VirtualBox, Tart… counted too), orange once one has run for 12 hours. A click
-  lists them: open a shell in one, restart, stop, kill or start it; a right click stops, restarts or
+  Parallels, VMware, VirtualBox, Tart… counted too). A click lists them (in orange the ones up for
+  over 12 hours): open a shell in one, restart, stop, kill or start it; a right click stops, restarts or
   kills them all and says how much memory they take. [More](#vms).
 - **Notification bell**: opens Notification Center (which a hidden menu bar otherwise makes unreachable)
   and counts what arrived since you last looked: 1–99, then `...`.
@@ -151,7 +151,7 @@ minbar --query bar                anything starting with - goes to the bar (Sket
 | `MINBAR_CLAWD` | `on` | clawd |
 | `MINBAR_HIDE` | (none) | items left off the bar: `menus`, `workspaces`, `clawd`, `stats`, `mic-cam`, `volume`, `vms`, `notifications`, `tray`, `battery`, `clock` (`minbar items` overrides it) |
 | `MINBAR_VMS` | `on` | the VM item: `on`, `auto` (only while a VM runs), `off` (`minbar vms show` overrides it) |
-| `MINBAR_VMS_STALE` | `12` | hours after which a running VM turns the item orange; `0`: never |
+| `MINBAR_VMS_STALE` | `12` | hours after which a running VM shows in orange in the VM list (and `minbar doctor` names it); `0`: never |
 | `MINBAR_TERMINAL` | `auto` | where a VM's Shell opens: `herdr` (a tab), `ghostty`, `terminal`; `auto`: the first this Mac has |
 | `MINBAR_NC_KEY` / `MINBAR_NC_MODS` | `45` / `ctrl,alt,cmd` | the Notification Center shortcut (⌃⌥⌘N); `minbar hotkey set` after a change |
 | `MINBAR_HIDE_NATIVE_BAR` | `1` | hide the macOS menu bar (`minbar setup` applies it) |

@@ -196,7 +196,7 @@ in
       staleHours = mkOption {
         type = types.ints.unsigned;
         default = 12;
-        description = "Hours after which a running VM turns the item orange; 0: never.";
+        description = "Hours after which a running VM shows in orange in the VM list (and `minbar doctor` names it); 0: never.";
       };
     };
     terminal = mkOption {
