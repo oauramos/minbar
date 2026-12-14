@@ -32,6 +32,8 @@ The running bar
   minbar                              interactive menu
   minbar status | doctor
   minbar reload | restart | hide | show
+  minbar hide|show <item>             leave one item off the bar, or put it back
+  minbar items [<item> on|off|toggle | reset]  what the bar shows (no argument: the list)
   minbar toggle <caffeine|wifi|bluetooth|tailscale|protonvpn|nextcloud|localsend|mute>
   minbar tray [<icon> on|off|toggle | reset]   which icons the tray shows (no argument: the list)
   minbar volume <0-100>
@@ -128,12 +130,13 @@ fn verbs(verb: &str, rest: &[String]) -> R {
         "doctor" => tui::do_doctor(),
         "reload" => tui::do_reload(),
         "restart" => tui::do_restart(),
-        "hide" => tui::do_hide(true),
-        "show" => tui::do_hide(false),
+        "hide" => tui::do_hide(true, arg(0)),
+        "show" => tui::do_hide(false, arg(0)),
         "toggle" => tui::do_toggle(arg(0)),
         "volume" | "vol" => tui::do_volume(arg(0)),
         "layout" => tui::do_layout(&r),
         "tray" => tui::do_tray(&r),
+        "items" | "item" => tui::do_items(&r),
         "font-size" | "fontsize" => {
             let mut a = vec!["font-size"];
             a.extend(&r);

@@ -4,8 +4,9 @@
 //!   1. the defaults;
 //!   2. `~/.config/minbar/minbar.conf` (or `$MINBAR_CONF`), plain `KEY=value`
 //!      lines, as bash would source them (quotes, `export`, `$HOME`, comments);
-//!   3. `~/.local/state/minbar/layout.env`, `minbar layout`'s overrides: only
-//!      six keys, taken as text, skipped with `MINBAR_NO_OVERRIDES=1`.
+//!   3. `~/.local/state/minbar/layout.env`, the overrides `minbar layout`,
+//!      `minbar tray` and `minbar items` write: only [`OVERRIDE_KEYS`], taken
+//!      as text, skipped with `MINBAR_NO_OVERRIDES=1`.
 //!
 //! Fixed paths, not `$XDG_*`: the daemon's environment and the shell's differ,
 //! and both must read the same files.
@@ -50,6 +51,9 @@ pub struct Settings {
     /// own order; one not installed is skipped).
     pub tray: Vec<String>,
     pub clawd: bool,
+    /// `MINBAR_HIDE`: the [`FEATURES`] left off the bar. `show_stats`,
+    /// `clawd` and `workspaces` above already count it in.
+    pub hidden: Vec<String>,
     pub nc_key: String,
     pub nc_mods: String,
     pub hide_native_bar: bool,
@@ -70,6 +74,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("MINBAR_WORKSPACE_COUNT", ""),
     ("MINBAR_TRAY", DEFAULT_TRAY),
     ("MINBAR_CLAWD", "on"),
+    ("MINBAR_HIDE", ""),
     ("MINBAR_NC_KEY", "45"),
     ("MINBAR_NC_MODS", "ctrl,alt,cmd"),
     ("MINBAR_HIDE_NATIVE_BAR", "1"),
@@ -89,11 +94,33 @@ pub const OVERRIDE_KEYS: &[&str] = &[
     "MINBAR_WORKSPACE_COUNT",
     "MINBAR_FONT_SIZE",
     "MINBAR_TRAY",
+    "MINBAR_HIDE",
+];
+
+/// What `MINBAR_HIDE` (and `minbar items`) can leave off the bar: its name
+/// and what `minbar items` calls it, left to right on the bar.
+pub const FEATURES: &[(&str, &str)] = &[
+    ("menus", "App menus"),
+    ("workspaces", "Workspaces (AeroSpace)"),
+    ("clawd", "clawd"),
+    ("stats", "System monitor"),
+    ("mic-cam", "Mic / camera in use"),
+    ("volume", "Volume"),
+    ("notifications", "Notification bell"),
+    ("tray", "Tray icons (minbar tray)"),
+    ("battery", "Battery"),
+    ("clock", "Clock"),
 ];
 
 /// `MINBAR_TRAY`'s names: a comma or space list, `none` for no icon at
 /// all. Lower case, each once, anything but a plain name skipped.
 pub fn parse_tray(text: &str) -> Vec<String> {
+    parse_list(text)
+}
+
+/// A list of names as `MINBAR_TRAY` and `MINBAR_HIDE` write them (see
+/// [`parse_tray`]).
+pub fn parse_list(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for w in text.split([',', ' ', '\t']) {
         let w = w.trim().to_ascii_lowercase();
@@ -174,17 +201,25 @@ impl Settings {
                 }
             }
         };
+        let hidden = parse_list(&get("MINBAR_HIDE"));
+        let shown = |f: &str| !hidden.iter().any(|h| h == f);
+        let workspaces = if shown("workspaces") {
+            get("MINBAR_WORKSPACES")
+        } else {
+            "off".to_string()
+        };
         let mut s = Settings {
             variant,
             variant_raw,
             font_size,
-            show_stats: get("MINBAR_SHOW_STATS") == "1",
+            show_stats: get("MINBAR_SHOW_STATS") == "1" && shown("stats"),
             show_network: get("MINBAR_SHOW_NETWORK") == "1",
             show_wifi_name: get("MINBAR_SHOW_WIFI_NAME") != "0",
-            workspaces: get("MINBAR_WORKSPACES"),
+            workspaces,
             workspace_count,
             tray: parse_tray(&get("MINBAR_TRAY")),
-            clawd: get("MINBAR_CLAWD") == "on",
+            clawd: get("MINBAR_CLAWD") == "on" && shown("clawd"),
+            hidden,
             nc_key: get("MINBAR_NC_KEY"),
             nc_mods: get("MINBAR_NC_MODS"),
             hide_native_bar: get("MINBAR_HIDE_NATIVE_BAR") == "1",
@@ -213,6 +248,12 @@ impl Settings {
             Some(v) if !v.is_empty() => v,
             _ => default,
         }
+    }
+
+    /// Is `feature` (a [`FEATURES`] name) on the bar as far as
+    /// `MINBAR_HIDE` goes? Its own key may still leave it off.
+    pub fn shown(&self, feature: &str) -> bool {
+        !self.hidden.iter().any(|h| h == feature)
     }
 
     pub fn mini(&self) -> bool {
@@ -267,7 +308,7 @@ pub fn apply_overrides(raw: &mut BTreeMap<String, String>, text: &str) {
             {
                 raw.insert(k.to_string(), v.to_string());
             }
-            "MINBAR_TRAY" if !v.is_empty() => {
+            "MINBAR_TRAY" | "MINBAR_HIDE" if !v.is_empty() => {
                 raw.insert(k.to_string(), v.to_string());
             }
             _ => {}
@@ -519,6 +560,34 @@ not an assignment
         assert_eq!(raw["MINBAR_WORKSPACE_COUNT"], "12");
         apply_overrides(&mut raw, "MINBAR_TRAY=wifi,nextcloud\n");
         assert_eq!(raw["MINBAR_TRAY"], "wifi,nextcloud");
+        apply_overrides(&mut raw, "MINBAR_HIDE=volume\nMINBAR_HIDE=\n");
+        assert_eq!(raw["MINBAR_HIDE"], "volume");
+    }
+
+    #[test]
+    fn hidden_features() {
+        let mut raw: BTreeMap<String, String> = DEFAULTS
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        let s = Settings::from_raw(raw.clone());
+        assert!(s.hidden.is_empty());
+        assert!(s.shown("notifications") && s.show_stats && s.clawd);
+        assert_eq!(s.workspaces, "auto");
+        raw.insert(
+            "MINBAR_HIDE".into(),
+            "Notifications, stats clawd,workspaces".into(),
+        );
+        let s = Settings::from_raw(raw.clone());
+        assert!(!s.shown("notifications") && s.shown("volume"));
+        assert!(!s.show_stats && !s.clawd);
+        assert_eq!(s.workspaces, "off");
+        // The feature's own key still counts.
+        raw.insert("MINBAR_HIDE".into(), "none".into());
+        raw.insert("MINBAR_SHOW_STATS".into(), "0".into());
+        let s = Settings::from_raw(raw);
+        assert!(s.hidden.is_empty() && !s.show_stats);
+        assert!(FEATURES.iter().all(|(n, _)| parse_list(n) == [*n]));
     }
 
     #[test]

@@ -14,6 +14,8 @@ The running bar
   minbar                              interactive menu
   minbar status | doctor
   minbar reload | restart | hide | show
+  minbar hide|show <item>             leave one item off the bar, or put it back
+  minbar items [<item> on|off|toggle | reset]  what the bar shows (no argument: the list)
   minbar toggle <caffeine|wifi|bluetooth|tailscale|protonvpn|nextcloud|localsend|mute>
   minbar tray [<icon> on|off|toggle | reset]   which icons the tray shows (no argument: the list)
   minbar volume <0-100>

@@ -824,6 +824,7 @@ const CONF_KEYS: &str = "\
 # MINBAR_WORKSPACE_COUNT=      # empty: 5 on mini, 8 on classic
 # MINBAR_TRAY=connection,wifi,bluetooth,tailscale,protonvpn,caffeine  # tray icons (also nextcloud, localsend; none: no box); `minbar tray`
 # MINBAR_CLAWD=on              # clawd, one pixel Claude Code mascot per session | off
+# MINBAR_HIDE=                # items left off the bar: menus, workspaces, clawd, stats, mic-cam, volume, notifications, tray, battery, clock; `minbar items`
 # MINBAR_NC_KEY=45             # the bell types this Notification Center shortcut: N
 # MINBAR_NC_MODS=ctrl,alt,cmd  #   with these modifiers (`minbar setup` assigns the same one)
 # MINBAR_HIDE_NATIVE_BAR=1     # `minbar setup`: hide the macOS menu bar for good (menubar-alpha)

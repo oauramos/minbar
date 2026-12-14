@@ -230,6 +230,24 @@ impl Styles {
     }
 }
 
+/// The spacers between the right side's boxes: one before every box but the
+/// first, so a box `MINBAR_HIDE` leaves out leaves no double gap behind.
+#[derive(Default)]
+struct Gaps {
+    any: bool,
+}
+
+impl Gaps {
+    /// A box is about to be added (right to left): the spacer on its right,
+    /// unless nothing is there yet.
+    fn next(&mut self, b: &mut Batch, st: &Styles, name: &str) {
+        if self.any {
+            b.add_item(name, "right").set(name, st.spacer.clone());
+        }
+        self.any = true;
+    }
+}
+
 pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
     let s = env.settings;
     let t = env.theme;
@@ -274,36 +292,39 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
     // The frontmost app's native menus, read through Accessibility. The Apple
     // glyph (click: the Apple menu), then MENU_SLOTS slots the daemon fills on
     // every front_app_switched; they start hidden.
-    b.add_item("chevron", "left").set(
-        "chevron",
-        [
-            kv("icon", "󰀵"),
-            kv("icon.color", FG),
-            kv("icon.y_offset", t.icon_y + 1),
-            kv("label.drawing", "off"),
-            st.helper(),
-        ],
-    );
-    b.subscribe("chevron", ["mouse.clicked"]);
-    // How many titles show changes per app, so the 2 * BOX_PAD between them
-    // is all padding_left; menu.1 takes 8 of its own from the chevron's.
-    for i in 1..=MENU_SLOTS {
-        let name = format!("menu.{i}");
-        b.add_item(&name, "left").set(
-            &name,
+    let menus = s.shown("menus");
+    if menus {
+        b.add_item("chevron", "left").set(
+            "chevron",
             [
-                kv("drawing", "off"),
-                kv("icon.drawing", "off"),
-                kv("padding_left", 2 * pad),
-                kv("padding_right", 0),
-                kv("label.padding_left", 0),
-                kv("label.padding_right", 0),
+                kv("icon", "󰀵"),
+                kv("icon.color", FG),
+                kv("icon.y_offset", t.icon_y + 1),
+                kv("label.drawing", "off"),
                 st.helper(),
             ],
         );
-        b.subscribe(&name, ["mouse.clicked"]);
+        b.subscribe("chevron", ["mouse.clicked"]);
+        // How many titles show changes per app, so the 2 * BOX_PAD between them
+        // is all padding_left; menu.1 takes 8 of its own from the chevron's.
+        for i in 1..=MENU_SLOTS {
+            let name = format!("menu.{i}");
+            b.add_item(&name, "left").set(
+                &name,
+                [
+                    kv("drawing", "off"),
+                    kv("icon.drawing", "off"),
+                    kv("padding_left", 2 * pad),
+                    kv("padding_right", 0),
+                    kv("label.padding_left", 0),
+                    kv("label.padding_right", 0),
+                    st.helper(),
+                ],
+            );
+            b.subscribe(&name, ["mouse.clicked"]);
+        }
+        b.set("menu.1", [kv("padding_left", 2 * pad - 8)]);
     }
-    b.set("menu.1", [kv("padding_left", 2 * pad - 8)]);
 
     // Invisible probe for `minbar doctor`: on minbar_probe the daemon records
     // whether Accessibility and Full Disk Access are in force for it.
@@ -315,23 +336,25 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
         )
         .subscribe("minbar_probe", ["minbar_probe"]);
 
-    // Invisible watcher: refill the menu titles when the focused app changes.
-    b.add_item("menu_watcher", "left")
-        .set(
-            "menu_watcher",
-            [kv("drawing", "off"), kv("updates", "on"), st.helper()],
-        )
-        .subscribe("menu_watcher", ["front_app_switched"]);
+    if menus {
+        // Invisible watcher: refill the menu titles when the focused app changes.
+        b.add_item("menu_watcher", "left")
+            .set(
+                "menu_watcher",
+                [kv("drawing", "off"), kv("updates", "on"), st.helper()],
+            )
+            .subscribe("menu_watcher", ["front_app_switched"]);
 
-    let last_menu = format!("menu.{MENU_SLOTS}");
-    st.boxed(
-        &mut b,
-        "left_box",
-        "left",
-        "chevron",
-        &last_menu,
-        &["chevron", "/menu\\..*/"],
-    );
+        let last_menu = format!("menu.{MENU_SLOTS}");
+        st.boxed(
+            &mut b,
+            "left_box",
+            "left",
+            "chevron",
+            &last_menu,
+            &["chevron", "/menu\\..*/"],
+        );
+    }
 
     // ======================================= CENTER: AeroSpace workspaces ====
     // Only with AeroSpace installed. The event is added before anything
@@ -391,22 +414,27 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
     }
 
     // =========================== RIGHT: stats | controls | clock ============
-    // Added right to left: the clock lands at the far right.
-    b.add_item("clock", "right").set(
-        "clock",
-        [
-            kv("update_freq", 10),
-            kv("icon", "󰅐"),
-            kv("icon.color", FG),
-            st.helper(),
-        ],
-    );
-    st.boxed(&mut b, "clock_box", "right", "clock", "clock", &["clock"]);
+    // Added right to left: the clock lands at the far right. Every box but
+    // the first gets a spacer on its right (`gaps`), so one MINBAR_HIDE
+    // leaves out takes its gap along.
+    let mut gaps = Gaps::default();
+    if s.shown("clock") {
+        gaps.next(&mut b, &st, "sep.rclock");
+        b.add_item("clock", "right").set(
+            "clock",
+            [
+                kv("update_freq", 10),
+                kv("icon", "󰅐"),
+                kv("icon.color", FG),
+                st.helper(),
+            ],
+        );
+        st.boxed(&mut b, "clock_box", "right", "clock", "clock", &["clock"]);
+    }
 
     // Battery, laptops only: right after the clock, so left of it on screen.
-    if env.has_battery {
-        b.add_item("sep.rbatt", "right")
-            .set("sep.rbatt", st.spacer.clone());
+    if env.has_battery && s.shown("battery") {
+        gaps.next(&mut b, &st, "sep.rbatt");
         b.add_item("battery", "right")
             .set(
                 "battery",
@@ -428,14 +456,12 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
         );
     }
 
-    b.add_item("sep.r1", "right")
-        .set("sep.r1", st.spacer.clone());
-
     // Control cluster: the tray icons MINBAR_TRAY shows, in TRAY's order,
     // added right to left. connection is the wired link, polled: unplugging
     // fires no event. Brands (the VPNs, the apps) are Simple Icons glyphs,
     // grey while off; the daemon colours them.
-    if !env.tray.is_empty() {
+    if !env.tray.is_empty() && s.shown("tray") {
+        gaps.next(&mut b, &st, "sep.r1");
         for icon in env.tray.iter().rev() {
             let name = icon.control.name();
             let mut props = st.iconbtn.clone();
@@ -499,114 +525,119 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
             names[names.len() - 1],
             &names,
         );
-
-        b.add_item("sep.rbell", "right")
-            .set("sep.rbell", st.spacer.clone());
     }
 
     // The bell: toggles Notification Center and counts what arrived since the
     // last click. Polled: usernoted fires no event.
-    b.add_item("notifications", "right")
-        .set(
+    if s.shown("notifications") {
+        gaps.next(&mut b, &st, "sep.rbell");
+        b.add_item("notifications", "right")
+            .set(
+                "notifications",
+                [
+                    kv("update_freq", freqs.notif),
+                    kv("icon", "󰂚"),
+                    kv("icon.color", FG),
+                    kv("icon.padding_right", 0),
+                    kv("label.drawing", "off"),
+                    kv("label.padding_left", 8),
+                    st.helper(),
+                ],
+            )
+            .subscribe("notifications", ["system_woke", "mouse.clicked"]);
+        st.boxed(
+            &mut b,
+            "notifications_box",
+            "right",
             "notifications",
-            [
-                kv("update_freq", freqs.notif),
-                kv("icon", "󰂚"),
-                kv("icon.color", FG),
-                kv("icon.padding_right", 0),
-                kv("label.drawing", "off"),
-                kv("label.padding_left", 8),
-                st.helper(),
-            ],
-        )
-        .subscribe("notifications", ["system_woke", "mouse.clicked"]);
-    st.boxed(
-        &mut b,
-        "notifications_box",
-        "right",
-        "notifications",
-        "notifications",
-        &["notifications"],
-    );
-
-    b.add_item("sep.rvol", "right")
-        .set("sep.rvol", st.spacer.clone());
+            "notifications",
+            &["notifications"],
+        );
+    }
 
     // Volume: scroll adjusts, click mutes, double click opens Sound settings.
-    b.add_item("volume", "right")
-        .set(
+    if s.shown("volume") {
+        gaps.next(&mut b, &st, "sep.rvol");
+        b.add_item("volume", "right")
+            .set(
+                "volume",
+                [
+                    kv("icon", "󰕾"),
+                    kv("icon.font", &t.font_icon_volume),
+                    kv("icon.color", FG),
+                    st.helper(),
+                ],
+            )
+            .subscribe(
+                "volume",
+                ["volume_change", "mouse.scrolled", "mouse.clicked"],
+            );
+        st.boxed(
+            &mut b,
+            "volume_box",
+            "right",
             "volume",
-            [
-                kv("icon", "󰕾"),
-                kv("icon.font", &t.font_icon_volume),
-                kv("icon.color", FG),
-                st.helper(),
-            ],
-        )
-        .subscribe(
             "volume",
-            ["volume_change", "mouse.scrolled", "mouse.clicked"],
+            &["volume"],
         );
-    st.boxed(
-        &mut b,
-        "volume_box",
-        "right",
-        "volume",
-        "volume",
-        &["volume"],
-    );
+    }
 
     // Microphone / camera in use: drawn only while something records. The
     // daemon watches CoreAudio and CoreMediaIO itself; mic_cam_change stays so
-    // a `mic-cam --watch` agent left from a shell install still works.
-    let mut mc2 = st.iconbtn.clone();
-    mc2.extend([
-        kv("label.drawing", "off"),
-        kv("icon", "󰕧"),
-        kv("icon.color", FG),
-        st.helper(),
-    ]);
-    let mut mc1 = st.iconbtn.clone();
-    mc1.extend([kv("label.drawing", "off"), kv("updates", "on"), st.helper()]);
-    mc1.extend(st.popupstyle.iter().cloned());
-    b.add_event("mic_cam_change")
-        .add_item("mic_cam.sep", "right")
-        .set("mic_cam.sep", st.spacer.clone())
-        .add_item("mic_cam.2", "right")
-        .set("mic_cam.2", mc2)
-        .subscribe(
-            "mic_cam.2",
-            ["mouse.entered", "mouse.exited", "mouse.clicked"],
-        )
-        .add_item("mic_cam.1", "right")
-        .set("mic_cam.1", mc1)
-        .subscribe(
+    // a `mic-cam --watch` agent left from a shell install still works. Its
+    // spacer is its own, hidden with it: `gaps` only learns something is there.
+    if s.shown("mic-cam") {
+        let mut mc2 = st.iconbtn.clone();
+        mc2.extend([
+            kv("label.drawing", "off"),
+            kv("icon", "󰕧"),
+            kv("icon.color", FG),
+            st.helper(),
+        ]);
+        let mut mc1 = st.iconbtn.clone();
+        mc1.extend([kv("label.drawing", "off"), kv("updates", "on"), st.helper()]);
+        mc1.extend(st.popupstyle.iter().cloned());
+        b.add_event("mic_cam_change");
+        if gaps.any {
+            b.add_item("mic_cam.sep", "right")
+                .set("mic_cam.sep", st.spacer.clone());
+        }
+        gaps.any = true;
+        b.add_item("mic_cam.2", "right")
+            .set("mic_cam.2", mc2)
+            .subscribe(
+                "mic_cam.2",
+                ["mouse.entered", "mouse.exited", "mouse.clicked"],
+            )
+            .add_item("mic_cam.1", "right")
+            .set("mic_cam.1", mc1)
+            .subscribe(
+                "mic_cam.1",
+                [
+                    "mic_cam_change",
+                    "system_woke",
+                    "mouse.entered",
+                    "mouse.exited",
+                    "mouse.exited.global",
+                    "mouse.clicked",
+                ],
+            );
+        st.boxed(
+            &mut b,
+            "mic_cam_box",
+            "right",
             "mic_cam.1",
-            [
-                "mic_cam_change",
-                "system_woke",
-                "mouse.entered",
-                "mouse.exited",
-                "mouse.exited.global",
-                "mouse.clicked",
-            ],
+            "mic_cam.2",
+            &["mic_cam.1", "mic_cam.2"],
         );
-    st.boxed(
-        &mut b,
-        "mic_cam_box",
-        "right",
-        "mic_cam.1",
-        "mic_cam.2",
-        &["mic_cam.1", "mic_cam.2"],
-    );
-    b.set("/mic_cam.*/", ["drawing=off"]);
+        b.set("/mic_cam.*/", ["drawing=off"]);
+    }
 
     // System monitor, one look per variant: classic writes "CPU: 12% | RAM: …",
     // mini draws four bars. Added in reverse, so the visual order is CPU RAM
     // DISK NET.
     if s.show_stats && s.mini() {
-        b.add_item("sep.r2", "right")
-            .set("sep.r2", st.spacer.clone());
+        gaps.next(&mut b, &st, "sep.r2");
         // A bar: no text, a coloured background whose height the daemon sets.
         // The width comes from a blank icon of fixed icon.width.
         let statbar = |color: &str, freq: u32| {
@@ -642,11 +673,8 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
         items.extend(["disk", "ram", "cpu"]);
         // items[0] is the rightmost bar: network, or disk without NET.
         st.boxed(&mut b, "stats_box", "right", "cpu", items[0], &items);
-        b.add_item("sep.r3", "right")
-            .set("sep.r3", st.spacer.clone());
     } else if s.show_stats {
-        b.add_item("sep.r2", "right")
-            .set("sep.r2", st.spacer.clone());
+        gaps.next(&mut b, &st, "sep.r2");
         let idx = (t.font_size as usize).clamp(10, 16) - 10;
         let stat_w = STAT_WIDTHS[idx];
         let net_w = NET_WIDTHS[idx];
@@ -726,17 +754,12 @@ pub fn build(env: &Env, freqs: &Freqs) -> (Batch, Option<mb_clawd::Layout>) {
             .set("cpu", cpu);
         items.extend(["disk", "statsep.2", "ram", "statsep.1", "cpu"]);
         st.boxed(&mut b, "stats_box", "right", "cpu", items[0], &items);
-        b.add_item("sep.r3", "right")
-            .set("sep.r3", st.spacer.clone());
-    } else {
-        // No system monitor: one spacer between the volume box and clawd.
-        b.add_item("sep.r2", "right")
-            .set("sep.r2", st.spacer.clone());
     }
 
     // ============================== clawd (clawd/, MINBAR_CLAWD) ============
     let mut clawd = None;
     if s.clawd {
+        gaps.next(&mut b, &st, "sep.r3");
         let layout = mb_clawd::add_widget(&mut b, s, t, env.root, env.helper);
         // The widget builds clawd_box without a right cap: a cap beyond the
         // rightmost member tops the sprite's own margin up to BOX_PAD (the

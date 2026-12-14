@@ -27,6 +27,8 @@ then caffeinate, Tailscale, Bluetooth, Wi-Fi and the wired link, and the clock.
   a right click opens a menu under the icon: On, Off, Settings. Nextcloud and LocalSend can join them,
   lit while they run (their own menu bar icons are hidden with the macOS menu bar). `minbar tray`
   picks the icons shown: all of them for a big screen, fewer for a laptop's room.
+- **Every item optional**: `minbar hide notifications` takes the bell off the bar, `minbar show
+  notifications` puts it back; `minbar items` lists them all.
 - **Hides the macOS menu bar for good**, restoring it on full-screen spaces.
 - **Two layouts**: `classic` for big screens, `mini` for laptops (stats as bars, slower polling).
 - **One font, one weight, one size** for every text, which `minbar font-size` changes.
@@ -108,6 +110,8 @@ minbar                            interactive menu
 minbar doctor                     daemon, permissions, fonts, AeroSpace, helpers, clawd's hooks
 minbar status
 minbar reload | restart | hide | show
+minbar hide notifications         one item off the bar (`minbar show notifications` puts it back)
+minbar items                      every item, shown or not; `minbar items volume off`, `… reset`
 minbar toggle caffeine|wifi|bluetooth|tailscale|protonvpn|nextcloud|localsend|mute
 minbar tray                       the tray icons, shown or not; `minbar tray nextcloud on`, `… reset`
 minbar volume 40
@@ -138,6 +142,7 @@ minbar --query bar                anything starting with - goes to the bar (Sket
 | `MINBAR_WORKSPACE_COUNT` | 8 (5 on mini) | workspace pills (`minbar workspaces count` overrides it) |
 | `MINBAR_TRAY` | `connection,wifi,bluetooth,tailscale,protonvpn,caffeine` | the tray icons shown, also `nextcloud` and `localsend`; `none` for no box. The bar keeps its own order and skips what is not installed (`minbar tray` overrides it) |
 | `MINBAR_CLAWD` | `on` | clawd |
+| `MINBAR_HIDE` | (none) | items left off the bar: `menus`, `workspaces`, `clawd`, `stats`, `mic-cam`, `volume`, `notifications`, `tray`, `battery`, `clock` (`minbar items` overrides it) |
 | `MINBAR_NC_KEY` / `MINBAR_NC_MODS` | `45` / `ctrl,alt,cmd` | the Notification Center shortcut (⌃⌥⌘N); `minbar hotkey set` after a change |
 | `MINBAR_HIDE_NATIVE_BAR` | `1` | hide the macOS menu bar (`minbar setup` applies it) |
 | `MINBAR_SIGNING_IDENTITY` | `MinBar Code Signing` | the certificate the app is signed with |
@@ -211,6 +216,7 @@ programs.minbar = {
   enable = true;
   variant = "mini";
   tray = [ "wifi" "bluetooth" "protonvpn" "nextcloud" ];  # the tray icons shown
+  hide = [ "notifications" ];  # items left off the bar
   extraPath = [ "/opt/homebrew/bin" ];  # where aerospace / tailscale live
 };
 ```

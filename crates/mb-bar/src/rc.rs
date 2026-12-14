@@ -208,7 +208,10 @@ fn daemon_main(bar_name: &str, replaced: bool) {
         })
         .expect("event thread");
 
-    daemon.watch_mic_cam();
+    // A feature MINBAR_HIDE leaves out has no items to draw on.
+    if daemon.settings.shown("mic-cam") {
+        daemon.watch_mic_cam();
+    }
     if watch_windows {
         std::thread::Builder::new()
             .name("workspaces".into())

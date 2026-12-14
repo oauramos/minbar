@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
-use mb_conf::Settings;
+use mb_conf::{Settings, FEATURES};
 
 use crate::common::{
     ctx, daemon_pid, die, has, interactive, need_bar, note, ok, onoff, out, run, sb, sb_query,
@@ -95,7 +95,12 @@ pub fn bar_hidden() -> bool {
         .unwrap_or(false)
 }
 
-pub fn do_hide(on: bool) -> R {
+/// `minbar hide` / `show`: the whole bar; with an item's name, that item
+/// (`minbar items <item> off|on`).
+pub fn do_hide(on: bool, item: &str) -> R {
+    if !item.is_empty() {
+        return do_items(&[item, if on { "off" } else { "on" }]);
+    }
     need_bar()?;
     sb(&["--bar", if on { "hidden=on" } else { "hidden=off" }])?;
     Ok(())
@@ -481,6 +486,148 @@ pub fn do_tray(args: &[&str]) -> R {
     }
 }
 
+// ---------------------------------------------------------------- items: what the bar shows
+//
+// MINBAR_HIDE, the features left off the bar; `minbar items` overrides it in
+// layout.env like the tray, written in the bar's order, and dropped when it
+// hides the same ones as the settings.
+
+/// A feature by its name or a name people reach for (`bell`, `mic`).
+fn feature(name: &str) -> Option<&'static str> {
+    let name = name.to_ascii_lowercase();
+    let name = match name.as_str() {
+        "bell" | "notification" | "notifs" => "notifications",
+        "mic" | "camera" | "miccam" | "mic_cam" => "mic-cam",
+        "menu" | "app-menus" => "menus",
+        "ws" | "spaces" => "workspaces",
+        "monitor" => "stats",
+        "time" => "clock",
+        other => other,
+    };
+    FEATURES.iter().map(|(n, _)| *n).find(|n| *n == name)
+}
+
+/// The features hidden now: the override, else the settings.
+fn hidden_now() -> Vec<String> {
+    mb_conf::parse_list(&cur_val("MINBAR_HIDE"))
+}
+
+/// Write `names` (the known ones, in the bar's order) as the override.
+fn set_hidden(names: &[String]) -> R {
+    let ordered: Vec<String> = FEATURES
+        .iter()
+        .map(|(n, _)| n.to_string())
+        .filter(|n| names.contains(n))
+        .collect();
+    let base = mb_conf::parse_list(&base_val("MINBAR_HIDE"));
+    if tray_same(&ordered, &base) {
+        rewrite_ovr("MINBAR_HIDE", None)
+    } else {
+        rewrite_ovr("MINBAR_HIDE", Some(&mb_conf::tray_text(&ordered)))
+    }
+}
+
+/// Why a feature `MINBAR_HIDE` leaves alone is off all the same: its own
+/// key, or this Mac.
+fn off_anyway(name: &str) -> Option<String> {
+    match name {
+        "stats" if cur_val("MINBAR_SHOW_STATS") != "1" => {
+            Some("off: MINBAR_SHOW_STATS=0 (minbar layout stats on)".into())
+        }
+        "clawd" if cur_val("MINBAR_CLAWD") != "on" => Some("off: MINBAR_CLAWD=off".into()),
+        "workspaces" if cur_val("MINBAR_WORKSPACES") == "off" => {
+            Some("off: MINBAR_WORKSPACES=off".into())
+        }
+        "workspaces" if !has("aerospace") => Some("AeroSpace not installed".into()),
+        "tray" if tray_now().is_empty() => Some("no icons picked (minbar tray)".into()),
+        "battery" if !mb_sys::power::has_internal_battery() => Some("no battery".into()),
+        _ => None,
+    }
+}
+
+/// One row per feature, in the bar's order: shown or not, and why not.
+fn items_rows() -> Vec<(&'static str, String)> {
+    let hidden = hidden_now();
+    FEATURES
+        .iter()
+        .map(|&(name, label)| {
+            let shown = !hidden.iter().any(|h| h == name);
+            let mark = if shown { "[x]" } else { "[ ]" };
+            let note = match off_anyway(name) {
+                Some(why) if shown => format!("  {why}"),
+                _ => String::new(),
+            };
+            (name, format!("{mark} {label:<26} {name:<14}{note}"))
+        })
+        .collect()
+}
+
+pub fn items_show() -> String {
+    let mut s: String = items_rows().into_iter().map(|(_, r)| r + "\n").collect();
+    if ovr_val("MINBAR_HIDE").is_empty() {
+        s += "from settings (MINBAR_HIDE)\n";
+    } else {
+        let base = mb_conf::parse_list(&base_val("MINBAR_HIDE"));
+        s += &format!(
+            "overridden (settings hide: {})\n",
+            if base.is_empty() {
+                "nothing".to_string()
+            } else {
+                base.join(", ")
+            }
+        );
+    }
+    s
+}
+
+fn apply_items() -> R {
+    if daemon_pid().is_some() {
+        sb(&["--reload"])?;
+    }
+    print!("{}", items_show());
+    Ok(())
+}
+
+pub fn do_items(args: &[&str]) -> R {
+    let a1 = args.first().copied().unwrap_or("");
+    let a2 = args.get(1).copied().unwrap_or("toggle");
+    match a1 {
+        "" => {
+            print!("{}", items_show());
+            Ok(())
+        }
+        "reset" => {
+            rewrite_ovr("MINBAR_HIDE", None)?;
+            apply_items()
+        }
+        name => {
+            let Some(f) = feature(name) else {
+                let all: Vec<&str> = FEATURES.iter().map(|(n, _)| *n).collect();
+                die!("items: no item '{name}' ({})", all.join(", "))
+            };
+            let mut hidden = hidden_now();
+            let was_shown = !hidden.iter().any(|h| h == f);
+            let show = match a2 {
+                "on" | "show" => true,
+                "off" | "hide" => false,
+                "toggle" => !was_shown,
+                _ => die!("items {name} on|off|toggle"),
+            };
+            hidden.retain(|h| h != f);
+            if !show {
+                hidden.push(f.to_string());
+            }
+            set_hidden(&hidden)?;
+            if show {
+                if let Some(why) = off_anyway(f) {
+                    note(format!("{f}: {why}"));
+                }
+            }
+            apply_items()
+        }
+    }
+}
+
 // ---------------------------------------------------------------- clawd
 
 /// The cap is clawd's own state: it survives reloads and applies at once.
@@ -725,6 +872,10 @@ pub fn do_status() -> R {
     println!();
     heading("Layout");
     print!("{}", indent(&layout_show()));
+    let hidden = hidden_now();
+    if !hidden.is_empty() {
+        println!("  {:<10} {} (minbar items)", "hidden", hidden.join(", "));
+    }
     println!();
     heading("Controls");
     let mut rows = vec![
@@ -1181,6 +1332,31 @@ fn menu_tray() -> R {
     }
 }
 
+/// Stays open and reloads on every pick, so each item comes and goes on the
+/// bar as it is picked.
+fn menu_items() -> R {
+    let mut at = 0usize;
+    loop {
+        let rows = items_rows();
+        let mut list: Vec<String> = rows.iter().map(|(_, r)| r.clone()).collect();
+        list.push("reset to the settings".into());
+        let header = "bar items — enter shows or hides one, the bar reloads; runtime only, minbar.conf stays the default  (esc: back)";
+        let selected = list.get(at.min(list.len() - 1)).cloned();
+        let opts = Choose {
+            height: Some(list.len()),
+            selected: selected.as_deref(),
+        };
+        let Ok(choice) = prompt::choose(header, &list, opts) else {
+            return Ok(());
+        };
+        at = list.iter().position(|r| *r == choice).unwrap_or(0);
+        match rows.get(at) {
+            Some((name, _)) => action_quiet(&["items", name, "toggle"]),
+            None => action_quiet(&["items", "reset"]),
+        }
+    }
+}
+
 /// Stays open and reloads on every pick, to compare sizes on the bar itself.
 fn menu_font_size() -> R {
     loop {
@@ -1255,6 +1431,7 @@ pub fn menu() -> R {
             "Status",
             "Doctor",
             "Controls",
+            "Bar items",
             "Tray icons",
             "Layout",
             "Font size",
@@ -1281,6 +1458,9 @@ pub fn menu() -> R {
             "Doctor" => paged("doctor"),
             "Controls" => {
                 let _ = menu_controls();
+            }
+            "Bar items" => {
+                let _ = menu_items();
             }
             "Tray icons" => {
                 let _ = menu_tray();

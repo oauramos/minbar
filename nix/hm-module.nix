@@ -46,6 +46,7 @@ let
     }
     MINBAR_TRAY=${if cfg.tray == [ ] then "none" else lib.concatStringsSep "," cfg.tray}
     MINBAR_CLAWD=${if cfg.clawd.enable then "on" else "off"}
+    MINBAR_HIDE=${if cfg.hide == [ ] then "none" else lib.concatStringsSep "," cfg.hide}
     MINBAR_NC_KEY=${toString cfg.notificationCenter.key}
     MINBAR_NC_MODS=${cfg.notificationCenter.mods}
     MINBAR_HIDE_NATIVE_BAR=${bool cfg.hideNativeMenuBar}
@@ -158,6 +159,25 @@ in
         "nextcloud"
       ];
       description = "The tray icons shown (in the bar's own order; one whose app or tool is missing is skipped). `minbar tray` overrides it at runtime.";
+    };
+    hide = mkOption {
+      type = types.listOf (
+        types.enum [
+          "menus"
+          "workspaces"
+          "clawd"
+          "stats"
+          "mic-cam"
+          "volume"
+          "notifications"
+          "tray"
+          "battery"
+          "clock"
+        ]
+      );
+      default = [ ];
+      example = [ "notifications" ];
+      description = "Items left off the bar. `minbar items` (or `minbar hide|show <item>`) overrides it at runtime.";
     };
     workspaces = {
       enable = mkOption {
