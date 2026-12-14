@@ -26,6 +26,29 @@ use crate::model::{Display, Model};
 use crate::props::POS_POPUP;
 use crate::sky;
 
+/// `CGEventRef` as objc2 encodes it (`^{__CGEvent=}`): what `-[NSEvent
+/// CGEvent]` returns. A `*mut c_void` there fails objc2's check of the
+/// return type, which debug builds make on every message (a panic on the
+/// first real mouse event).
+#[repr(C)]
+struct CGEventRefOpaque {
+    _private: [u8; 0],
+}
+
+// SAFETY: the encoding Apple's headers give CGEventRef.
+unsafe impl objc2::encode::RefEncode for CGEventRefOpaque {
+    const ENCODING_REF: objc2::encode::Encoding =
+        objc2::encode::Encoding::Pointer(&objc2::encode::Encoding::Struct("__CGEvent", &[]));
+}
+
+/// The event's CGEvent, owned by the NSEvent; null for synthesized tracking
+/// events.
+fn cg_event(e: &NSEvent) -> *mut c_void {
+    // SAFETY: a getter with no arguments, its return type declared as above.
+    let cg: *mut CGEventRefOpaque = unsafe { msg_send![e, CGEvent] };
+    cg.cast()
+}
+
 /// Which window a view belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
@@ -171,9 +194,7 @@ impl BarView {
     }
 
     fn pointer(&self, e: &NSEvent, kind: Pointer) {
-        // SAFETY: the event's CGEvent belongs to the NSEvent (may be NULL for
-        // synthesized tracking events).
-        let cg: *mut c_void = unsafe { msg_send![e, CGEvent] };
+        let cg = cg_event(e);
         let point = if cg.is_null() {
             ns_to_cg(NSEvent::mouseLocation())
         } else {
@@ -804,5 +825,35 @@ fn screen_id(s: &NSScreen) -> u32 {
         }
         let v: u32 = msg_send![n, unsignedIntValue];
         v
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A real NSEvent through the same message the views send: debug builds
+    /// check its return type (the panic `cg_event` fixed).
+    #[test]
+    fn a_mouse_event_gives_its_cg_event() {
+        let point = NSPoint::new(10.0, 20.0);
+        // SAFETY: NSEvent's class constructor, its arguments typed as declared
+        // (NSEventTypeMouseMoved is 5; no window, no graphics context).
+        let e: Option<Retained<NSEvent>> = unsafe {
+            msg_send![
+                <NSEvent as objc2::ClassType>::class(),
+                mouseEventWithType: 5usize,
+                location: point,
+                modifierFlags: 0usize,
+                timestamp: 0.0f64,
+                windowNumber: 0isize,
+                context: std::ptr::null_mut::<AnyObject>(),
+                eventNumber: 0isize,
+                clickCount: 0isize,
+                pressure: 0.0f32
+            ]
+        };
+        let e = e.expect("an NSEvent");
+        assert!(!cg_event(&e).is_null());
     }
 }
