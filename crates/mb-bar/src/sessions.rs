@@ -68,7 +68,7 @@ impl Session {
             .unwrap_or_else(|| cwd.to_string_lossy().into_owned())
     }
 
-    /// `ah2-hermit · idle 4 d · 1.2 GB`
+    /// `my-project · idle 4 d · 1.2 GB`
     pub fn line(&self, now: i64) -> String {
         let state = if self.stuck(now) {
             format!("stuck {}", self.state)

@@ -153,17 +153,17 @@ mod tests {
             ),
             s(
                 "05018749-aaaa-4871-b6fc-9650e76fa140",
-                "/home/me/Git/hermit",
+                "/home/me/Git/website",
             ),
             s(
                 "77777777-bbbb-4871-b6fc-9650e76fa140",
-                "/home/me/Git/hermit",
+                "/home/me/Git/website",
             ),
         ];
         assert_eq!(find("05018748", &all), Some(&all[0]));
         assert_eq!(find("minbar", &all), Some(&all[0]));
-        // Two sessions in hermit, and a prefix too short to tell.
-        assert_eq!(find("hermit", &all), None);
+        // Two sessions in website, and a prefix too short to tell.
+        assert_eq!(find("website", &all), None);
         assert_eq!(find("0501", &all), None);
         assert_eq!(find("77777777-bbbb", &all), Some(&all[2]));
     }
